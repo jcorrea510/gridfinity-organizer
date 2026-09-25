@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gridfinity-organizer.v1.schema.json",
+  "title": "Gridfinity Organizer export file (version 1)",
+  "description": "Layouts exported from Gridfinity Organizer. All geometry is in integer Gridfinity units (1U = 42 mm horizontally, 7 mm vertically); physical millimetre values are derived, never stored. The importer is lenient: it also accepts a single Layout object or an array of Layouts, and repairs out-of-range values with warnings.",
+  "type": "object",
+  "required": ["format", "version", "layouts"],
+  "properties": {
+    "format": { "const": "gridfinity-organizer" },
+    "version": { "const": 1 },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "app": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "spec": {
+      "description": "The Gridfinity constants used to derive physical dimensions when the file was written (informational).",
+      "type": "object",
+      "properties": {
+        "gridPitchMm": { "type": "number", "const": 42 },
+        "heightUnitMm": { "type": "number", "const": 7 },
+        "binGapMm": { "type": "number", "const": 0.5 },
+        "stackingLipMm": { "type": "number", "const": 4.4 }
+      }
+    },
+    "layouts": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/layout" }
+    }
+  },
+  "$defs": {
+    "layout": {
+      "type": "object",
+      "required": ["name", "grid", "bins"],
+      "properties": {
+        "id": { "type": "string", "description": "Unique id. Replaced on import if it collides." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "grid": {
+          "description": "Organizer footprint in grid units. The baseplate measures 42·cols × 42·rows mm.",
+          "type": "object",
+          "required": ["cols", "rows"],
+          "properties": {
+            "cols": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "rows": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        },
+        "bins": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": { "$ref": "#/$defs/bin" }
+        },
+        "settings": { "$ref": "#/$defs/settings" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "bin": {
+      "type": "object",
+      "required": ["x", "y", "w", "d", "h"],
+      "properties": {
+        "id": { "type": "string" },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Column of the top-left cell (0 = back-left)."
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Row of the top-left cell (grows toward the front)."
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Footprint along X as placed. Outer size = 42·w − 0.5 mm."
+        },
+        "d": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Footprint along Y as placed. Outer size = 42·d − 0.5 mm."
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24,
+          "description": "Height units. Height = 7·h mm including the base, excluding the lip."
+        },
+        "rotation": {
+          "enum": [0, 90, 180, 270],
+          "description": "Direction the bin's front (label side) faces. w/d are already the rotated, grid-aligned extents."
+        },
+        "stackingLip": { "type": "boolean", "description": "Adds 4.4 mm to the height." },
+        "name": { "type": "string", "maxLength": 120 },
+        "contents": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "tags": { "type": "array", "maxItems": 32, "items": { "type": "string", "maxLength": 40 } },
+        "color": {
+          "enum": [
+            "neutral",
+            "slate",
+            "blue",
+            "teal",
+            "green",
+            "amber",
+            "orange",
+            "red",
+            "violet",
+            "pink"
+          ]
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "allowOverlap": { "type": "boolean" },
+        "snapToGrid": { "type": "boolean" },
+        "baseplateStyle": { "enum": ["thin", "weighted", "screw-together", "none"] },
+        "drawer": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["widthMm", "depthMm"],
+              "properties": {
+                "widthMm": { "type": "number", "exclusiveMinimum": 0 },
+                "depthMm": { "type": "number", "exclusiveMinimum": 0 },
+                "heightMm": { "type": "number", "minimum": 0, "description": "0 when unknown." }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
