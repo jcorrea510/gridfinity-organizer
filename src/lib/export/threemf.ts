@@ -24,9 +24,11 @@ function escapeXml(s: string): string {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
-      // Drop characters that XML 1.0 does not allow (control characters, lone surrogates).
+      // Drop characters that XML 1.0 does not allow (control characters, lone
+      // surrogates). Matched by code point, so emoji and other characters
+      // outside the BMP are kept.
       // eslint-disable-next-line no-control-regex
-      .replace(/[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd]/g, '')
+      .replace(/[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '')
   );
 }
 

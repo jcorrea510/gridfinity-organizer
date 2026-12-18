@@ -55,7 +55,9 @@ export function useKeyboardShortcuts(): void {
       // and marks them handled with preventDefault.
       if (usePrefsStore.getState().workspace === 'designer') {
         if (mod && !e.altKey && lower === 's') {
-          // Even in a text field: never the browser's "Save page" dialog.
+          // Normally the designer saves the bin and this never runs; it covers
+          // the moment before the designer has loaded. Even in a text field:
+          // never the browser's "Save page" dialog.
           e.preventDefault();
           toast.info('Use “Save bin” to keep this design', 'Saved bins stay in this browser.');
           return;

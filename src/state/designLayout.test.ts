@@ -195,6 +195,14 @@ describe('editing a placed bin’s design', () => {
     expect(isDraftDirty(ds())).toBe(true);
   });
 
+  it('shows a 1U placed bin as the 1U solid block it prints as', () => {
+    const bin = { ...placed(tray), h: 1 };
+    expect(paramsForBin(bin, ds().designs)).toMatchObject({ heightUnits: 1, solid: true });
+    expect(binOverrides(bin, tray)).toMatchObject({ heightUnits: 1, solid: true });
+    editBinInDesigner(bin);
+    expect(ds().draft.params).toMatchObject({ heightUnits: 1, solid: true, compartmentsX: 3 });
+  });
+
   it('asks before discarding unsaved work, and does nothing if declined', () => {
     ds().setDraftDetails({ name: 'Half done' });
     ds().setDraftParams({ gridX: 4 });
@@ -279,6 +287,16 @@ describe('print list', () => {
       ['1×2 bin', 1, 1, 2, 3],
       ['2×1 bin', 1, 2, 1, 4],
     ]);
+  });
+
+  it('counts solid blocks together whatever their lip setting', () => {
+    useGrid(8, 8, [
+      createBin({ x: 0, y: 0, w: 1, d: 1, h: 1, stackingLip: true }),
+      createBin({ x: 1, y: 0, w: 1, d: 1, h: 1, stackingLip: false }),
+    ]);
+    const list = layoutPrintList(layout(), []);
+    expect(list.map((i) => i.count)).toEqual([2]);
+    expect(list[0]!.params).toMatchObject({ solid: true, stackingLip: false });
   });
 
   it('counts a design’s bins together, turned or not', () => {

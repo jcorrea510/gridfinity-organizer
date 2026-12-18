@@ -102,8 +102,9 @@ Millimetre values are never stored. Derive them from the formulas in the README,
 A bin with a `designId` gets its print file from that design's `params`, at the bin's own
 size (`w` and `d` before rotation), `h` and `stackingLip`. A bin without one, or whose design
 no longer exists, prints as a standard open bin: the default parameters below at the bin's
-size. Placing a design copies its name, colour, footprint, height and stacking lip into the
-bin, and the bin can be edited afterwards like any other.
+size. A 1U bin, with or without a design, is the base alone and prints as a 1U solid block.
+Placing a design copies its name, colour, footprint, height and stacking lip into the bin,
+and the bin can be edited afterwards like any other.
 
 ## Saved bin designs
 

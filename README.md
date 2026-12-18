@@ -115,7 +115,7 @@ tablets and phones the switch shows icons instead of words.
    or tighter fit. **Walls and detail** sets the wall thickness and how smooth curves are
    (Draft, Normal or Fine), and can reset everything except the size to the standard values.
 4. **Check it.** The preview rebuilds as you change settings. Switch between the **3D**,
-   **Front**, **Top** and **Under** views, use **Cut view** to see the walls and floor in
+   **Front**, **Top** and **Base** views, use **Cut view** to see the walls and floor in
    section, and turn **Edges** on or off. Drag to turn the bin, scroll to zoom and right-drag
    to pan. The corner readout shows the outer size in millimetres. If a combination can't be
    built, for example compartments narrower than 3 mm, the preview says so and keeps the last
@@ -168,8 +168,8 @@ Press <kbd>?</kbd> in the app to see the full list. On macOS, use <kbd>⌘</kbd>
 
 In the bin designer, the layout shortcuts above are switched off, and there is no undo.
 <kbd>Ctrl</kbd> + <kbd>E</kbd>, <kbd>Ctrl</kbd> + <kbd>O</kbd> and <kbd>?</kbd> still work,
-<kbd>Ctrl</kbd> + <kbd>S</kbd> reminds you to use **Save bin**, and <kbd>Enter</kbd> in the
-name field saves the bin.
+<kbd>Ctrl</kbd> + <kbd>S</kbd> (or <kbd>Enter</kbd> in the name field) saves the bin, and
+<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> saves an already saved bin as a new one.
 
 ---
 

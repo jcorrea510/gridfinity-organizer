@@ -6,7 +6,7 @@ import { DEFAULT_BIN_PARAMS, type BinParams } from '@/lib/bin-generator/params';
 import type { GeometryResult } from '@/features/designer/geometryClient';
 import DesignerView from '@/features/designer/DesignerView';
 import type * as DownloadModule from '@/lib/utils/download';
-import { useDesignStore } from '@/state/designStore';
+import { useDesignStorageStatus, useDesignStore } from '@/state/designStore';
 import { selectActiveLayout, useLayoutStore } from '@/state/layoutStore';
 import { DEFAULT_PREFS, usePrefsStore } from '@/state/prefsStore';
 import { useToastStore } from '@/state/toastStore';
@@ -136,6 +136,19 @@ describe('DesignerView', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Couldn’t build this bin. The dividers overlap.');
     expect(alert).toHaveTextContent('last version that worked');
+    expect(alert).toHaveTextContent('Fewer compartments');
+  });
+
+  it('does not suggest changing the bin when the 3D engine failed', async () => {
+    const { user, settings } = renderDesigner();
+    await builtStatus();
+    buildGeometry.mockRejectedValueOnce(
+      Object.assign(new Error('The 3D engine could not be loaded (offline).'), { kind: 'engine' }),
+    );
+    await user.click(within(settings).getByRole('button', { name: 'Increase Across' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The 3D engine could not be loaded (offline).');
+    expect(alert).not.toHaveTextContent('Fewer compartments');
   });
 
   it('saves a new bin, tracks changes and reverts them', async () => {
@@ -156,6 +169,24 @@ describe('DesignerView', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revert' }));
     expect(store().draft.params.gridX).toBe(2);
     expect(within(save).getByText('Saved')).toBeInTheDocument();
+  });
+
+  it('says when a saved bin could not be stored in the browser', async () => {
+    const { user, save } = renderDesigner();
+    await user.type(within(save).getByLabelText('Name', { exact: true }), 'Drill bits');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    });
+    await user.click(within(save).getByRole('button', { name: 'Save bin' }));
+    expect(within(save).getByText('Saved in this tab only')).toBeInTheDocument();
+    expect(within(save).queryByText('Saved')).toBeNull();
+
+    // Storage works again: the next change is stored and the warning goes.
+    setItem.mockRestore();
+    await user.type(within(save).getByLabelText('Name', { exact: true }), '!');
+    await user.click(within(save).getByRole('button', { name: 'Save changes' }));
+    expect(within(save).getByText('Saved')).toBeInTheDocument();
+    expect(useDesignStorageStatus.getState().error).toBeNull();
   });
 
   it('saves with Ctrl+S, also while typing in a field', async () => {

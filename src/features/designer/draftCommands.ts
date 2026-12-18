@@ -3,11 +3,10 @@
  * the buttons, menus and keyboard shortcuts of the designer screen.
  */
 import type { BinParams } from '@/lib/bin-generator/params';
-import { placeDesign } from '@/features/designer/designActions';
+import { confirmDiscardDraft, placeDesign } from '@/features/designer/designActions';
 import { setWorkspace } from '@/state/commands';
 import {
   designDisplayName,
-  hasUnsavedDraftWork,
   isDraftDirty,
   useDesignStore,
   type DesignState,
@@ -23,32 +22,7 @@ export function linkedDesign(s: DesignState): BinDesign | null {
   return id ? (s.designs.find((d) => d.id === id) ?? null) : null;
 }
 
-/** Run `go` now, or after the user agrees to drop the draft's unsaved work. */
-export function confirmDiscardDraft(go: () => void): void {
-  const s = useDesignStore.getState();
-  if (!hasUnsavedDraftWork(s)) {
-    go();
-    return;
-  }
-  const current = linkedDesign(s);
-  confirmAction(
-    current
-      ? {
-          title: 'Discard unsaved changes?',
-          description: `Your changes to “${designDisplayName(current)}” haven’t been saved.`,
-          confirmLabel: 'Discard changes',
-          tone: 'danger',
-          onConfirm: go,
-        }
-      : {
-          title: 'Discard the bin you’re designing?',
-          description: 'It hasn’t been saved. Save it first if you want to keep it in My bins.',
-          confirmLabel: 'Discard bin',
-          tone: 'danger',
-          onConfirm: go,
-        },
-  );
-}
+export { confirmDiscardDraft };
 
 /**
  * Save the draft (updating the design it edits, or adding a new one) and say

@@ -61,6 +61,7 @@ import {
   designDisplayName,
   isDraftDirty,
   startDesignSync,
+  useDesignStorageStatus,
   useDesignStore,
 } from '@/state/designStore';
 import { useActiveLayout } from '@/state/layoutStore';
@@ -128,7 +129,7 @@ function Viewport({ className }: { className?: string }) {
   const params = useDesignStore((s) => s.draft.params);
   const color = useDesignStore((s) => s.draft.color);
   const name = useDesignStore((s) => s.draft.name.trim());
-  const { result, building, error } = useBinGeometry(params);
+  const { result, building, error, errorKind } = useBinGeometry(params);
   const [section, setSection] = useState(false);
   const [edges, setEdges] = useState(true);
   const [status, setStatus] = useState<ViewportStatus>('ready');
@@ -253,7 +254,9 @@ function Viewport({ className }: { className?: string }) {
             {result
               ? 'The preview shows the last version that worked. '
               : 'Change a setting to try again. '}
-            Fewer compartments or thinner walls and dividers usually help.
+            {/* Only bad settings are helped by changing the bin's shape. */}
+            {errorKind !== 'engine' &&
+              'Fewer compartments or thinner walls and dividers usually help.'}
           </span>
         </div>
       )}
@@ -268,6 +271,8 @@ function Viewport({ className }: { className?: string }) {
 function SaveState() {
   const dirty = useDesignStore(isDraftDirty);
   const saved = useDesignStore(selectIsSaved);
+  // Set when the browser refused to store saved bins (e.g. storage is full).
+  const storageError = useDesignStorageStatus((s) => s.error);
   if (!saved) {
     return (
       <span
@@ -275,6 +280,16 @@ function SaveState() {
         title="Your work in progress stays in this browser. Save it to add it to My bins and the Library."
       >
         Not saved yet
+      </span>
+    );
+  }
+  if (!dirty && storageError) {
+    return (
+      <span
+        className="flex items-center gap-1 text-[11.5px] font-medium text-warning"
+        title={storageError}
+      >
+        <AlertTriangle size={12} aria-hidden="true" /> Saved in this tab only
       </span>
     );
   }

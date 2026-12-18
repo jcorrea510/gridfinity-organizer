@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { Component, lazy, type ReactNode, Suspense } from 'react';
 import { FileUp, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { LiveRegion, Toaster } from '@/components/ui/Toaster';
@@ -25,24 +26,68 @@ import { useFileDrop } from '@/hooks/useFileDrop';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useBreakpoint } from '@/hooks/useMediaQuery';
 import { useApplyTheme } from '@/hooks/useTheme';
+import { setWorkspace } from '@/state/commands';
 import { useLayoutStore } from '@/state/layoutStore';
 import { usePrefsStore } from '@/state/prefsStore';
 import { type MobilePanel, useUiStore } from '@/state/uiStore';
 
 const DesignerView = lazy(() => import('@/features/designer/DesignerView'));
 
+/**
+ * If the designer can't load (its chunk is gone after an update, or it fails
+ * to render), say so here with a way back to the layouts. Without this the
+ * app-wide error screen would take over, and since the workspace choice is
+ * remembered, every reload would open the broken designer again.
+ */
+class DesignerErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error): void {
+    console.error('The bin designer failed to load', error);
+  }
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div
+        role="alert"
+        className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+      >
+        <p className="max-w-[44ch] text-[13px] leading-snug text-fg-2">
+          The bin designer couldn’t load. Your layouts and saved bins are still stored in this
+          browser. Reload to try again, or go back to your layouts.
+        </p>
+        <div className="flex gap-2">
+          <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+          <Button size="sm" onClick={() => setWorkspace('layout')}>
+            Back to layouts
+          </Button>
+        </div>
+      </div>
+    );
+  }
+}
+
 function Designer({ variant }: { variant: 'desktop' | 'tablet' | 'mobile' }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-fg-3">
-          <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Loading the bin
-          designer…
-        </div>
-      }
-    >
-      <DesignerView variant={variant} />
-    </Suspense>
+    <DesignerErrorBoundary>
+      <Suspense
+        fallback={
+          <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-fg-3">
+            <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Loading the bin
+            designer…
+          </div>
+        }
+      >
+        <DesignerView variant={variant} />
+      </Suspense>
+    </DesignerErrorBoundary>
   );
 }
 

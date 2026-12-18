@@ -63,14 +63,17 @@ export function paramsForBin(bin: Bin, designs: readonly BinDesign[]): BinParams
   const size = binModelSize(bin);
   const design = bin.designId ? designs.find((d) => d.id === bin.designId) : undefined;
   const base = design?.params ?? { ...DEFAULT_BIN_PARAMS, labelTab: 'full' as const };
+  // A 1U layout bin is the base alone, so it prints as a 1U solid block.
+  const solid = bin.h < DESIGN_LIMITS.minHeightUnits || (design ? base.solid : false);
   return sanitizeBinParams({
     ...base,
     gridX: size.w,
     gridY: size.d,
     heightUnits: bin.h,
-    stackingLip: bin.stackingLip,
-    // A 1U layout bin is the base alone, so it prints as a 1U solid block.
-    solid: bin.h < DESIGN_LIMITS.minHeightUnits || (design ? base.solid : false),
+    // A solid block has no lip, so its lip setting must not tell two
+    // identical prints apart (print list, file names).
+    stackingLip: bin.stackingLip && !solid,
+    solid,
   });
 }
 
@@ -86,13 +89,19 @@ export function binOverrides(bin: Bin, design: BinDesign): Partial<BinParams> {
   if (size.w !== p.gridX) patch.gridX = size.w;
   if (size.d !== p.gridY) patch.gridY = size.d;
   if (bin.h !== p.heightUnits) patch.heightUnits = bin.h;
+  // A 1U bin prints as a solid block (see `paramsForBin`); without this the
+  // designer would show it as a 2U open bin.
+  if (bin.h < DESIGN_LIMITS.minHeightUnits && !p.solid) patch.solid = true;
   // Solid designs are placed without a lip; that is not a change.
   if (!p.solid && bin.stackingLip !== p.stackingLip) patch.stackingLip = bin.stackingLip;
   return patch;
 }
 
-/** Run `go` now, or once the user agrees to drop the designer's unsaved work. */
-function afterDiscardingDraft(go: () => void): void {
+/**
+ * Run `go` now, or once the user agrees to drop the designer's unsaved work.
+ * The one place this question is asked, from the designer and the layout alike.
+ */
+export function confirmDiscardDraft(go: () => void): void {
   const s = useDesignStore.getState();
   if (!hasUnsavedDraftWork(s)) return go();
   const current = s.draft.designId ? s.designs.find((d) => d.id === s.draft.designId) : null;
@@ -122,7 +131,7 @@ export function openDesignInDesigner(id: string, patch: Partial<BinParams> = {})
     setWorkspace('designer');
     return;
   }
-  afterDiscardingDraft(() => {
+  confirmDiscardDraft(() => {
     const store = useDesignStore.getState();
     if (!store.openDesign(id)) return;
     if (Object.keys(patch).length > 0) store.setDraftParams(patch);
@@ -143,7 +152,7 @@ export function editBinInDesigner(bin: Bin): void {
     return;
   }
   const params = paramsForBin(bin, store.designs);
-  afterDiscardingDraft(() => {
+  confirmDiscardDraft(() => {
     const s = useDesignStore.getState();
     s.newDraft(params);
     s.setDraftDetails({ name: bin.name, color: bin.color });

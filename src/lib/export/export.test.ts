@@ -88,6 +88,11 @@ describe('3MF', () => {
     expect(text(files.get('_rels/.rels')!)).toContain('/3D/3dmodel.model');
   });
 
+  it('keeps emoji in names but drops characters XML can’t hold', () => {
+    const files = readZip(meshesTo3mf([{ name: 'Bits 🔩\u0001\ud800!', mesh: tetra }], 'Test'));
+    expect(text(files.get('3D/3dmodel.model')!)).toContain('name="Bits 🔩!"');
+  });
+
   it('refuses an empty export', () => {
     expect(() => meshesTo3mf([])).toThrow();
   });

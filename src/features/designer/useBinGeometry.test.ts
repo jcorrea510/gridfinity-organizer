@@ -86,6 +86,7 @@ describe('useBinGeometry', () => {
     rerender({ p: { ...DEFAULT_BIN_PARAMS, compartmentsX: 12 } });
     await flush();
     expect(result.current.error).toBe('Walls overlap.');
+    expect(result.current.errorKind).toBe('geometry');
     expect(result.current.building).toBe(false);
     expect(result.current.result?.geometry.triangleCount).toBe(200);
   });

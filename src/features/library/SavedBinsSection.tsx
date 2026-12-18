@@ -75,7 +75,7 @@ export function SavedBinsSection({ onAdd }: { onAdd?: () => void }) {
                   type="button"
                   aria-label={`Edit ${name} in the bin designer`}
                   title="Edit in the bin designer"
-                  className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-[5px] text-fg-3 group-focus-within:flex group-hover:flex hover:bg-surface-3 hover:text-fg"
+                  className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-[5px] text-fg-3 group-focus-within:flex group-hover:flex hover:bg-surface-3 pointer-coarse:flex pointer-coarse:h-9 pointer-coarse:w-9 hover:text-fg"
                   onClick={() => openDesignInDesigner(d.id)}
                 >
                   <PencilRuler size={14} />

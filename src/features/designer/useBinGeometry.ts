@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { buildGeometry, type GeometryResult } from '@/features/designer/geometryClient';
+import type { GeometryErrorKind } from '@/features/designer/geometryProtocol';
 import { binParamsKey, type BinParams } from '@/lib/bin-generator/params';
 
 export interface BinGeometryState {
@@ -9,12 +10,24 @@ export interface BinGeometryState {
   building: boolean;
   /** Why the current parameters couldn't be built (`result` is then the last good one). */
   error: string | null;
+  /**
+   * What kind of failure `error` is: `geometry` for settings that can't make
+   * a bin, `engine` when the 3D engine failed to load or stopped.
+   */
+  errorKind: GeometryErrorKind | null;
 }
 
 interface Settled {
   key: string;
   result: GeometryResult | null;
   error: string | null;
+  errorKind: GeometryErrorKind | null;
+}
+
+/** The kind of a failed build (`GeometryBuildError.kind`, read without importing the class). */
+function errorKindOf(e: unknown): GeometryErrorKind {
+  const kind = (e as { kind?: unknown } | null)?.kind;
+  return kind === 'engine' ? 'engine' : 'geometry';
 }
 
 /** A readable sentence from whatever the worker threw. */
@@ -45,7 +58,7 @@ export function useBinGeometry(params: BinParams, debounceMs = 90): BinGeometryS
           setSettled((prev) =>
             prev?.key === key && prev.result === result && prev.error === null
               ? prev
-              : { key, result, error: null },
+              : { key, result, error: null, errorKind: null },
           );
         },
         (e: unknown) => {
@@ -54,6 +67,7 @@ export function useBinGeometry(params: BinParams, debounceMs = 90): BinGeometryS
             key,
             result: prev?.result ?? null,
             error: geometryErrorMessage(e),
+            errorKind: errorKindOf(e),
           }));
         },
       );
@@ -69,5 +83,6 @@ export function useBinGeometry(params: BinParams, debounceMs = 90): BinGeometryS
     result: settled?.result ?? null,
     building: !current,
     error: current ? (settled?.error ?? null) : null,
+    errorKind: current ? (settled?.errorKind ?? null) : null,
   };
 }
