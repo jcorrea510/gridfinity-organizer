@@ -28,7 +28,8 @@ jobs:
 
   e2e:
     name: End-to-end tests
-    runs-on: ubuntu-latest
+    # Pinned: the installed Playwright can't install Chromium on newer Ubuntu images.
+    runs-on: ubuntu-24.04
     needs: check
     steps:
       - uses: actions/checkout@v4
