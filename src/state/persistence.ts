@@ -134,7 +134,10 @@ export function startAutosave(repo: LayoutRepository): Autosave {
   // overwriting each other's work.
   let notifiedOtherTab = false;
   const onStorage = (e: StorageEvent) => {
-    if (!e.key || !e.key.startsWith(STORAGE_PREFIX) || e.key.endsWith('prefs')) return;
+    if (!e.key || !e.key.startsWith(STORAGE_PREFIX)) return;
+    // Preferences and saved bin designs sync on their own.
+    if (e.key.endsWith('prefs') || e.key.endsWith('designs') || e.key.endsWith('design-draft'))
+      return;
     if (notifiedOtherTab) return;
     notifiedOtherTab = true;
     toast.warning('Layouts changed in another tab', 'Reload to see the latest version.', {

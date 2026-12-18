@@ -10,10 +10,16 @@ import {
   MAX_IMPORT_BYTES,
   SCHEMA_VERSION,
 } from '@/lib/persistence/schema';
+import { parseDesigns } from '@/lib/persistence/designs';
 import { isRecord, parseLayout, type ValidationIssue } from '@/lib/persistence/validate';
+import type { BinDesign } from '@/types/design';
 import type { Layout } from '@/types/layout';
 
-export function buildExportFile(layouts: readonly Layout[], now = new Date()): ExportFileV1 {
+export function buildExportFile(
+  layouts: readonly Layout[],
+  now = new Date(),
+  designs: readonly BinDesign[] = [],
+): ExportFileV1 {
   return {
     format: FILE_FORMAT,
     version: SCHEMA_VERSION,
@@ -21,11 +27,16 @@ export function buildExportFile(layouts: readonly Layout[], now = new Date()): E
     app: { name: APP_NAME, version: APP_VERSION },
     spec: currentSpecInfo(),
     layouts: layouts.map((l) => structuredCloneSafe(l)),
+    ...(designs.length > 0 ? { designs: designs.map((d) => structuredCloneSafe(d)) } : {}),
   };
 }
 
-export function serializeLayouts(layouts: readonly Layout[], now = new Date()): string {
-  return JSON.stringify(buildExportFile(layouts, now), null, 2);
+export function serializeLayouts(
+  layouts: readonly Layout[],
+  now = new Date(),
+  designs: readonly BinDesign[] = [],
+): string {
+  return JSON.stringify(buildExportFile(layouts, now, designs), null, 2);
 }
 
 function structuredCloneSafe<T>(value: T): T {
@@ -37,12 +48,14 @@ export interface ImportResult {
   layouts: Layout[];
   /** Per-layout issues, index-aligned with the source file's layouts. */
   issues: ValidationIssue[];
+  /** Saved bin designs found in the file (export files only). */
+  designs: BinDesign[];
   /** Set when the file could not be read at all. */
   fatal: string | null;
 }
 
 function fatal(message: string): ImportResult {
-  return { layouts: [], issues: [], fatal: message };
+  return { layouts: [], issues: [], designs: [], fatal: message };
 }
 
 /**
@@ -71,6 +84,7 @@ export function parseImportText(text: string): ImportResult {
 export function parseImportData(data: unknown): ImportResult {
   let rawLayouts: unknown[];
   let pathPrefix = 'layouts';
+  const designs = isRecord(data) ? parseDesigns(data.designs) : [];
 
   if (Array.isArray(data)) {
     rawLayouts = data;
@@ -117,9 +131,9 @@ export function parseImportData(data: unknown): ImportResult {
   });
 
   if (layouts.length === 0) {
-    return { layouts, issues, fatal: 'None of the layouts in this file could be read.' };
+    return { layouts, issues, designs, fatal: 'None of the layouts in this file could be read.' };
   }
-  return { layouts, issues, fatal: null };
+  return { layouts, issues, designs, fatal: null };
 }
 
 /** File name for an export, e.g. `my-workshop.gridfinity.json`. */

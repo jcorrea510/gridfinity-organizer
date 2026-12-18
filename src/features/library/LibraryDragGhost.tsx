@@ -11,7 +11,7 @@ export function LibraryDragGhost() {
       style={{ left: ghost.x + 12, top: ghost.y + 12, opacity: ghost.overCanvas ? 0.9 : 1 }}
       aria-hidden="true"
     >
-      {ghost.size.w} × {ghost.size.d}
+      {ghost.label ?? `${ghost.size.w} × ${ghost.size.d}`}
       {!ghost.overCanvas && <span className="ml-1.5 font-normal text-fg-3">drop on the grid</span>}
     </div>,
     document.body,

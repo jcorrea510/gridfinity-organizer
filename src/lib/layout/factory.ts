@@ -38,6 +38,7 @@ export function createBin(partial: Partial<Bin> = {}): Bin {
     notes: partial.notes ?? '',
     tags: partial.tags ? [...partial.tags] : [],
     color: partial.color ?? 'neutral',
+    ...(partial.designId ? { designId: partial.designId } : {}),
   };
 }
 

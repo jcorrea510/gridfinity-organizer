@@ -7,6 +7,7 @@ import {
   Ellipsis,
   Grid3x3,
   Keyboard,
+  LayoutGrid,
   Loader2,
   Monitor,
   Moon,
@@ -32,6 +33,33 @@ import { selectCanRedo, selectCanUndo, useLayoutStore } from '@/state/layoutStor
 import { useSaveStatus } from '@/state/persistence';
 import { type ThemePreference, usePrefsStore } from '@/state/prefsStore';
 import { confirmAction, useUiStore } from '@/state/uiStore';
+
+function WorkspaceSwitch({ compact }: { compact: boolean }) {
+  const workspace = usePrefsStore((s) => s.workspace);
+  const setPrefs = usePrefsStore((s) => s.setPrefs);
+  return (
+    <SegmentedControl
+      label="Workspace"
+      value={workspace}
+      size="xs"
+      onChange={(v) => setPrefs({ workspace: v })}
+      options={[
+        {
+          value: 'layout',
+          label: compact ? <LayoutGrid size={14} aria-hidden="true" /> : 'Layout',
+          ariaLabel: 'Drawer layout',
+          title: 'Plan drawer layouts',
+        },
+        {
+          value: 'designer',
+          label: compact ? <Box size={14} aria-hidden="true" /> : 'Bin designer',
+          ariaLabel: 'Bin designer',
+          title: 'Design bins and download print files',
+        },
+      ]}
+    />
+  );
+}
 
 function SaveIndicator() {
   const { status, error } = useSaveStatus();
@@ -134,6 +162,7 @@ export function TopBar({
   const theme = usePrefsStore((s) => s.theme);
   const mode = usePrefsStore((s) => s.measurementMode);
   const setPrefs = usePrefsStore((s) => s.setPrefs);
+  const designer = usePrefsStore((s) => s.workspace === 'designer');
   const mobile = variant === 'mobile';
 
   return (
@@ -158,29 +187,34 @@ export function TopBar({
           </span>
         )}
       </div>
+      <WorkspaceSwitch compact={variant !== 'desktop'} />
       <div className="mx-1 hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
-      <LayoutSwitcher className="min-w-0 flex-shrink" />
-      {!mobile && <SaveIndicator />}
+      {!designer && <LayoutSwitcher className="min-w-0 flex-shrink" />}
+      {!mobile && !designer && <SaveIndicator />}
 
       <div className="ml-auto flex items-center gap-0.5">
-        <IconButton
-          label="Undo"
-          shortcut={`${MOD_LABEL} Z`}
-          icon={<Undo2 size={16} />}
-          disabled={!canUndo}
-          onClick={undo}
-        />
-        <IconButton
-          label="Redo"
-          shortcut={`${MOD_LABEL} ⇧ Z`}
-          icon={<Redo2 size={16} />}
-          disabled={!canRedo}
-          onClick={redo}
-        />
+        {!designer && (
+          <>
+            <IconButton
+              label="Undo"
+              shortcut={`${MOD_LABEL} Z`}
+              icon={<Undo2 size={16} />}
+              disabled={!canUndo}
+              onClick={undo}
+            />
+            <IconButton
+              label="Redo"
+              shortcut={`${MOD_LABEL} ⇧ Z`}
+              icon={<Redo2 size={16} />}
+              disabled={!canRedo}
+              onClick={redo}
+            />
+          </>
+        )}
         {!mobile && (
           <>
-            <div className="mx-1.5 h-5 w-px bg-line" aria-hidden="true" />
-            {variant === 'desktop' && (
+            {!designer && <div className="mx-1.5 h-5 w-px bg-line" aria-hidden="true" />}
+            {variant === 'desktop' && !designer && (
               <SegmentedControl
                 label="Measurement display"
                 value={mode}
@@ -190,11 +224,13 @@ export function TopBar({
                 className="mr-1.5"
               />
             )}
-            <IconButton
-              label="3D preview"
-              icon={<Box size={16} />}
-              onClick={() => openDialog('preview3d')}
-            />
+            {!designer && (
+              <IconButton
+                label="3D preview"
+                icon={<Box size={16} />}
+                onClick={() => openDialog('preview3d')}
+              />
+            )}
             <IconButton
               label="Import layouts"
               shortcut={`${MOD_LABEL} O`}
@@ -235,9 +271,11 @@ export function TopBar({
               <IconButton {...props} label="More actions" icon={<Ellipsis size={16} />} />
             )}
           >
-            <MenuItem icon={<Box />} onSelect={() => openDialog('preview3d')}>
-              3D preview
-            </MenuItem>
+            {!designer && (
+              <MenuItem icon={<Box />} onSelect={() => openDialog('preview3d')}>
+                3D preview
+              </MenuItem>
+            )}
             <MenuItem icon={<Upload />} onSelect={() => openDialog('import')}>
               Import layouts…
             </MenuItem>

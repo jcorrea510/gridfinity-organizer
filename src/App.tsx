@@ -1,4 +1,5 @@
-import { FileUp } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { FileUp, Loader2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { LiveRegion, Toaster } from '@/components/ui/Toaster';
@@ -25,7 +26,27 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useBreakpoint } from '@/hooks/useMediaQuery';
 import { useApplyTheme } from '@/hooks/useTheme';
 import { useLayoutStore } from '@/state/layoutStore';
+import { usePrefsStore } from '@/state/prefsStore';
 import { type MobilePanel, useUiStore } from '@/state/uiStore';
+
+const DesignerView = lazy(() => import('@/features/designer/DesignerView'));
+
+function Designer({ variant }: { variant: 'desktop' | 'tablet' | 'mobile' }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-1 items-center justify-center gap-2 text-[13px] text-fg-3">
+          <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Loading the bin
+          designer…
+        </div>
+      }
+    >
+      <DesignerView variant={variant} />
+    </Suspense>
+  );
+}
+
+const useDesigner = () => usePrefsStore((s) => s.workspace === 'designer');
 
 const SHEET_TITLES: Record<Exclude<MobilePanel, null>, string> = {
   library: 'Add bins',
@@ -66,19 +87,24 @@ function InspectorColumn({ className }: { className?: string }) {
 }
 
 function DesktopShell() {
+  const designer = useDesigner();
   return (
     <div className="flex h-full flex-col">
       <TopBar variant="desktop" />
-      <div className="flex min-h-0 flex-1">
-        <aside
-          aria-label="Library and settings"
-          className="w-[272px] shrink-0 border-r border-line bg-surface"
-        >
-          <LeftPanel />
-        </aside>
-        <Workspace />
-        <InspectorColumn className="w-[304px] shrink-0" />
-      </div>
+      {designer ? (
+        <Designer variant="desktop" />
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <aside
+            aria-label="Library and settings"
+            className="w-[272px] shrink-0 border-r border-line bg-surface"
+          >
+            <LeftPanel />
+          </aside>
+          <Workspace />
+          <InspectorColumn className="w-[304px] shrink-0" />
+        </div>
+      )}
       <CanvasContextMenu />
     </div>
   );
@@ -87,14 +113,22 @@ function DesktopShell() {
 function TabletShell() {
   const panel = useUiStore((s) => s.mobilePanel);
   const setPanel = useUiStore((s) => s.setMobilePanel);
-  const open = panel === 'library' || panel === 'bins' || panel === 'layout';
+  const designer = useDesigner();
+  const open = !designer && (panel === 'library' || panel === 'bins' || panel === 'layout');
   return (
     <div className="flex h-full flex-col">
-      <TopBar variant="tablet" onToggleLibrary={() => setPanel(open ? null : 'library')} />
-      <div className="flex min-h-0 flex-1">
-        <Workspace />
-        <InspectorColumn className="w-[288px] shrink-0" />
-      </div>
+      <TopBar
+        variant="tablet"
+        onToggleLibrary={designer ? undefined : () => setPanel(open ? null : 'library')}
+      />
+      {designer ? (
+        <Designer variant="tablet" />
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <Workspace />
+          <InspectorColumn className="w-[288px] shrink-0" />
+        </div>
+      )}
       <Dialog
         open={open}
         onClose={() => setPanel(null)}
@@ -113,19 +147,26 @@ function TabletShell() {
 function MobileShell() {
   const panel = useUiStore((s) => s.mobilePanel);
   const setPanel = useUiStore((s) => s.setMobilePanel);
+  const designer = useDesigner();
   const close = () => setPanel(null);
   return (
     <div className="flex h-full flex-col">
       <TopBar variant="mobile" />
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <Workspace compact />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-          <MobileSelectionBar />
-        </div>
-      </div>
-      <MobileNav />
+      {designer ? (
+        <Designer variant="mobile" />
+      ) : (
+        <>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <Workspace compact />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+              <MobileSelectionBar />
+            </div>
+          </div>
+          <MobileNav />
+        </>
+      )}
       <Dialog
-        open={panel !== null}
+        open={!designer && panel !== null}
         onClose={close}
         title={panel ? SHEET_TITLES[panel] : ''}
         variant="sheet"

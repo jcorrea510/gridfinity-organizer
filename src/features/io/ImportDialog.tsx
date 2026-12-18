@@ -8,6 +8,7 @@ import { type ImportResult, parseImportText } from '@/lib/persistence/serialize'
 import { cn } from '@/lib/utils/cn';
 import { readFileAsText } from '@/lib/utils/download';
 import { fitView } from '@/state/commands';
+import { useDesignStore } from '@/state/designStore';
 import { useLayoutStore } from '@/state/layoutStore';
 import { toast } from '@/state/toastStore';
 import { useUiStore } from '@/state/uiStore';
@@ -56,6 +57,7 @@ function ImportDialogContent({ onClose }: { onClose: () => void }) {
       setResult({
         layouts: [],
         issues: [],
+        designs: [],
         fatal: e instanceof Error ? e.message : 'The file could not be read.',
       });
     }
@@ -63,8 +65,23 @@ function ImportDialogContent({ onClose }: { onClose: () => void }) {
 
   const doImport = () => {
     if (!result) return;
-    const layouts = result.layouts.filter((_, i) => chosen.has(i));
+    let layouts = result.layouts.filter((_, i) => chosen.has(i));
     if (layouts.length === 0) return;
+    let designNote: string | undefined;
+    if (result.designs.length > 0) {
+      const { added, idMap } = useDesignStore.getState().importDesigns(result.designs);
+      // Point bins at the designs as they are stored here.
+      layouts = layouts.map((l) => ({
+        ...l,
+        bins: l.bins.map((b) => {
+          if (!b.designId) return b;
+          const id = idMap[b.designId];
+          return id ? { ...b, designId: id } : b;
+        }),
+      }));
+      if (added > 0)
+        designNote = `Also added ${added} saved ${added === 1 ? 'bin' : 'bins'} to My bins.`;
+    }
     const ids = useLayoutStore.getState().importLayouts(layouts);
     if (ids.length < layouts.length) {
       toast.warning(
@@ -76,6 +93,7 @@ function ImportDialogContent({ onClose }: { onClose: () => void }) {
         ids.length === 1
           ? `Imported “${useLayoutStore.getState().layouts[ids[0]!]?.name}”`
           : `Imported ${ids.length} layouts`,
+        designNote,
       );
     }
     onClose();

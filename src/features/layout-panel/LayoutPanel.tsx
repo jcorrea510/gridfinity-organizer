@@ -14,6 +14,7 @@ import {
 } from '@/lib/gridfinity/measurement';
 import { minimumGridFor } from '@/lib/layout/operations';
 import { useLayoutStats } from '@/hooks/useLayoutStats';
+import { LayoutPrintSection } from '@/features/designer/PrintFileSections';
 import { MEASUREMENT_MODE_OPTIONS } from '@/features/layout-panel/options';
 import { changeSettings, clearLayout, fitView, resizeGrid, trimGrid } from '@/state/commands';
 import { useActiveLayout } from '@/state/layoutStore';
@@ -293,6 +294,8 @@ export function LayoutPanel() {
           />
         </div>
       </Section>
+
+      <LayoutPrintSection layout={layout} />
 
       <Section title="Reset">
         <Button

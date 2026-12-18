@@ -49,6 +49,20 @@ export function useKeyboardShortcuts(): void {
       const lower = key.toLowerCase();
       const store = useLayoutStore.getState();
 
+      // The bin designer has no layout on screen: only app-wide shortcuts apply.
+      if (usePrefsStore.getState().workspace === 'designer') {
+        if (editable) return;
+        if (mod && !e.altKey && (lower === 'e' || lower === 'o' || lower === 's')) {
+          e.preventDefault();
+          if (lower === 'e') return ui.openDialog('export');
+          if (lower === 'o') return ui.openDialog('import');
+          toast.success('Use “Save bin” to keep this design', 'Saved bins stay in this browser.');
+          return;
+        }
+        if (key === '?' && !mod) ui.openDialog('shortcuts');
+        return;
+      }
+
       // --- Modifier shortcuts (work everywhere except text fields for most) ---
       if (mod && !e.altKey) {
         if (lower === 'z' && !editable) {
@@ -213,7 +227,9 @@ export function useKeyboardShortcuts(): void {
     // copy/paste always works); the native clipboard events additionally
     // mirror the bins to the system clipboard, which lets users paste between
     // tabs and browser windows without any permission prompt.
+    const inDesigner = () => usePrefsStore.getState().workspace === 'designer';
     const onCopyOrCut = (e: ClipboardEvent) => {
+      if (inDesigner()) return;
       if (isEditableTarget(e.target) || hasTextSelection() || useUiStore.getState().dialog) return;
       const clip = useViewStore.getState().clipboard;
       if (!clip || !e.clipboardData || !copiedByShortcut) return;
@@ -222,6 +238,7 @@ export function useKeyboardShortcuts(): void {
       e.preventDefault();
     };
     const onPaste = (e: ClipboardEvent) => {
+      if (inDesigner()) return;
       if (isEditableTarget(e.target) || useUiStore.getState().dialog) return;
       if (pendingPaste) {
         clearTimeout(pendingPaste);

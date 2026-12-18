@@ -10,7 +10,8 @@
  *   "exportedAt": "2026-09-25T12:00:00.000Z",
  *   "app": { "name": "Gridfinity Organizer", "version": "1.0.0" },
  *   "spec": { "gridPitchMm": 42, "heightUnitMm": 7, "binGapMm": 0.5, "stackingLipMm": 4.4 },
- *   "layouts": [ Layout, … ]
+ *   "layouts": [ Layout, … ],
+ *   "designs": [ BinDesign, … ]   (optional: saved bin designs)
  * }
  *
  * Layout and Bin objects are exactly the in-app model (`src/types/layout.ts`):
@@ -19,6 +20,7 @@
  * interpretable even if the app's constants change.
  */
 import { GRIDFINITY_SPEC } from '@/config/gridfinity';
+import type { BinDesign } from '@/types/design';
 import type { Layout } from '@/types/layout';
 
 export const FILE_FORMAT = 'gridfinity-organizer';
@@ -43,6 +45,8 @@ export interface ExportFileV1 {
   app: { name: string; version: string };
   spec: ExportSpecInfo;
   layouts: Layout[];
+  /** Saved bin designs (optional). Bins refer to them by `designId`. */
+  designs?: BinDesign[];
 }
 
 export function currentSpecInfo(): ExportSpecInfo {
