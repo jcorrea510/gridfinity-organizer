@@ -35,11 +35,20 @@ export function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function dosDateTime(d: Date): { time: number; date: number } {
-  const year = Math.max(1980, d.getFullYear());
+/** MS-DOS date and time (local time, 2 s resolution). DOS dates cover 1980–2107. */
+function dosDateTime(input: Date): { time: number; date: number } {
+  const valid = Number.isFinite(input.getTime());
+  const year = valid ? input.getFullYear() : 1980;
+  // Out of range (or invalid) dates are pinned to the nearest representable one.
+  const d =
+    !valid || year < 1980
+      ? new Date(1980, 0, 1)
+      : year > 2107
+        ? new Date(2107, 11, 31, 23, 59, 58)
+        : input;
   return {
     time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
-    date: ((year - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
+    date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
   };
 }
 
@@ -47,6 +56,13 @@ const encoder = new TextEncoder();
 
 /** Build a ZIP archive. Names must be unique. */
 export function createZip(entries: readonly ZipEntry[]): Uint8Array<ArrayBuffer> {
+  // Without the ZIP64 extension an archive holds at most 65 535 entries.
+  if (entries.length > 0xffff) throw new Error('Too many files for one archive');
+  const seen = new Set<string>();
+  for (const e of entries) {
+    if (seen.has(e.name)) throw new Error(`Duplicate file name in archive: ${e.name}`);
+    seen.add(e.name);
+  }
   const files = entries.map((e) => {
     const data = typeof e.data === 'string' ? encoder.encode(e.data) : e.data;
     const name = encoder.encode(e.name);

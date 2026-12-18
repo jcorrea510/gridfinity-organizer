@@ -64,6 +64,8 @@ export const DESIGN_LIMITS = {
   maxGrid: LIMITS.maxBinUnits,
   /** 2U is the smallest bin with an interior (1U is the 7 mm base alone). */
   minHeightUnits: 2,
+  /** A solid block can be 1U: the 7 mm base alone, like a 1U layout bin. */
+  minSolidHeightUnits: 1,
   maxHeightUnits: LIMITS.maxBinHeightUnits,
   maxCompartments: 12,
   minWallMm: 0.8,
@@ -155,12 +157,18 @@ export function sanitizeBinParams(raw: unknown): BinParams {
   const p = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<
     Record<keyof BinParams, unknown>
   >;
+  const solid = bool(p.solid, d.solid);
   return {
     gridX: int(p.gridX, L.minGrid, L.maxGrid, d.gridX),
     gridY: int(p.gridY, L.minGrid, L.maxGrid, d.gridY),
-    heightUnits: int(p.heightUnits, L.minHeightUnits, L.maxHeightUnits, d.heightUnits),
+    heightUnits: int(
+      p.heightUnits,
+      solid ? L.minSolidHeightUnits : L.minHeightUnits,
+      L.maxHeightUnits,
+      d.heightUnits,
+    ),
     stackingLip: bool(p.stackingLip, d.stackingLip),
-    solid: bool(p.solid, d.solid),
+    solid,
     compartmentsX: int(p.compartmentsX, 1, L.maxCompartments, d.compartmentsX),
     compartmentsY: int(p.compartmentsY, 1, L.maxCompartments, d.compartmentsY),
     wallMm: real(p.wallMm, L.minWallMm, L.maxWallMm, d.wallMm),

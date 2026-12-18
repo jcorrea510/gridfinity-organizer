@@ -28,7 +28,7 @@ import { MOD_LABEL } from '@/lib/utils/platform';
 import { MEASUREMENT_MODE_OPTIONS } from '@/features/layout-panel/options';
 import { LayoutSwitcher } from '@/features/layouts/LayoutSwitcher';
 import { resetApplicationData } from '@/state/app';
-import { redo, undo } from '@/state/commands';
+import { redo, setWorkspace, undo } from '@/state/commands';
 import { selectCanRedo, selectCanUndo, useLayoutStore } from '@/state/layoutStore';
 import { useSaveStatus } from '@/state/persistence';
 import { type ThemePreference, usePrefsStore } from '@/state/prefsStore';
@@ -36,13 +36,12 @@ import { confirmAction, useUiStore } from '@/state/uiStore';
 
 function WorkspaceSwitch({ compact }: { compact: boolean }) {
   const workspace = usePrefsStore((s) => s.workspace);
-  const setPrefs = usePrefsStore((s) => s.setPrefs);
   return (
     <SegmentedControl
       label="Workspace"
       value={workspace}
       size="xs"
-      onChange={(v) => setPrefs({ workspace: v })}
+      onChange={setWorkspace}
       options={[
         {
           value: 'layout',
@@ -121,7 +120,7 @@ function confirmReset() {
   confirmAction({
     title: 'Reset application data?',
     description:
-      'This permanently deletes every layout and preference stored in this browser. Export your layouts first if you want to keep them. This cannot be undone.',
+      'This permanently deletes every layout, saved bin and preference stored in this browser. Export your layouts first if you want to keep them. This cannot be undone.',
     confirmLabel: 'Delete everything',
     tone: 'danger',
     onConfirm: () => void resetApplicationData(),

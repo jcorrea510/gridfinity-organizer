@@ -4,6 +4,7 @@
 import { binModelSize } from '@/lib/gridfinity/dimensions';
 import {
   DEFAULT_BIN_PARAMS,
+  DESIGN_LIMITS,
   binFileName,
   binParamsKey,
   sanitizeBinParams,
@@ -17,16 +18,25 @@ import { slugify } from '@/lib/bin-generator/params';
 import type { Point } from '@/lib/geometry/rect';
 import { downloadBlob } from '@/lib/utils/download';
 import { buildGeometry } from '@/features/designer/geometryClient';
-import { addBin, type AddBinOptions } from '@/state/commands';
-import { designDisplayName, useDesignStore } from '@/state/designStore';
-import { usePrefsStore } from '@/state/prefsStore';
+import { addBin, type AddBinOptions, setWorkspace } from '@/state/commands';
+import {
+  designDisplayName,
+  hasUnsavedDraftWork,
+  isDraftDirty,
+  useDesignStore,
+} from '@/state/designStore';
 import { toast } from '@/state/toastStore';
+import { confirmAction } from '@/state/uiStore';
 import type { BinDesign } from '@/types/design';
 import type { Bin, Layout } from '@/types/layout';
 
-/** Layout-bin options that place a saved design. */
+/**
+ * Layout-bin options that place a saved design. If it doesn't fit as
+ * designed, it may be placed a quarter turn round (see `rotateToFit`).
+ */
 export function designBinOptions(design: BinDesign): Omit<AddBinOptions, 'at'> {
   return {
+    rotateToFit: true,
     h: design.params.heightUnits,
     meta: {
       name: designDisplayName(design),
@@ -59,23 +69,86 @@ export function paramsForBin(bin: Bin, designs: readonly BinDesign[]): BinParams
     gridY: size.d,
     heightUnits: bin.h,
     stackingLip: bin.stackingLip,
-    solid: design ? base.solid : false,
+    // A 1U layout bin is the base alone, so it prints as a 1U solid block.
+    solid: bin.h < DESIGN_LIMITS.minHeightUnits || (design ? base.solid : false),
   });
 }
 
-/** Open a layout bin in the designer (its design, or a new draft with its size). */
+/**
+ * What a layout bin changes about the design it was placed from: its size
+ * (in the design's own orientation), height and stacking lip. Empty when the
+ * bin is exactly as designed.
+ */
+export function binOverrides(bin: Bin, design: BinDesign): Partial<BinParams> {
+  const size = binModelSize(bin);
+  const p = design.params;
+  const patch: Partial<BinParams> = {};
+  if (size.w !== p.gridX) patch.gridX = size.w;
+  if (size.d !== p.gridY) patch.gridY = size.d;
+  if (bin.h !== p.heightUnits) patch.heightUnits = bin.h;
+  // Solid designs are placed without a lip; that is not a change.
+  if (!p.solid && bin.stackingLip !== p.stackingLip) patch.stackingLip = bin.stackingLip;
+  return patch;
+}
+
+/** Run `go` now, or once the user agrees to drop the designer's unsaved work. */
+function afterDiscardingDraft(go: () => void): void {
+  const s = useDesignStore.getState();
+  if (!hasUnsavedDraftWork(s)) return go();
+  const current = s.draft.designId ? s.designs.find((d) => d.id === s.draft.designId) : null;
+  confirmAction({
+    title: current ? 'Discard unsaved changes?' : 'Discard the bin you’re designing?',
+    description: current
+      ? `Your changes to “${designDisplayName(current)}” haven’t been saved.`
+      : 'It hasn’t been saved. Save it first if you want to keep it in My bins.',
+    confirmLabel: current ? 'Discard changes' : 'Discard bin',
+    tone: 'danger',
+    onConfirm: go,
+  });
+}
+
+/**
+ * Open a saved design in the bin designer, asking first when that would
+ * throw away unsaved work. Opening the design already in the designer keeps
+ * its edits.
+ */
+export function openDesignInDesigner(id: string, patch: Partial<BinParams> = {}): void {
+  const s = useDesignStore.getState();
+  if (!s.designs.some((d) => d.id === id)) {
+    toast.warning('That saved bin no longer exists');
+    return;
+  }
+  if (s.draft.designId === id && isDraftDirty(s)) {
+    setWorkspace('designer');
+    return;
+  }
+  afterDiscardingDraft(() => {
+    const store = useDesignStore.getState();
+    if (!store.openDesign(id)) return;
+    if (Object.keys(patch).length > 0) store.setDraftParams(patch);
+    setWorkspace('designer');
+  });
+}
+
+/**
+ * Open a layout bin in the designer: the saved design it was placed from
+ * (resized like the bin, if it was), or a new draft with the bin's size when
+ * it has none or its design was deleted.
+ */
 export function editBinInDesigner(bin: Bin): void {
   const store = useDesignStore.getState();
-  const params = paramsForBin(bin, store.designs);
   const design = bin.designId ? store.designs.find((d) => d.id === bin.designId) : undefined;
   if (design) {
-    store.openDesign(design.id);
-    store.setDraftParams(params);
-  } else {
-    store.newDraft(params);
-    store.setDraftDetails({ name: bin.name, color: bin.color });
+    openDesignInDesigner(design.id, binOverrides(bin, design));
+    return;
   }
-  usePrefsStore.getState().setPrefs({ workspace: 'designer' });
+  const params = paramsForBin(bin, store.designs);
+  afterDiscardingDraft(() => {
+    const s = useDesignStore.getState();
+    s.newDraft(params);
+    s.setDraftDetails({ name: bin.name, color: bin.color });
+    setWorkspace('designer');
+  });
 }
 
 export type PrintFormat = 'stl' | '3mf';
@@ -112,12 +185,17 @@ export interface PrintListItem {
   count: number;
 }
 
-/** Group a layout's bins into unique printable parts. */
+/**
+ * Group a layout's bins into unique printable parts. Bins that print the
+ * same are counted together whichever way round they sit in the drawer.
+ */
 export function layoutPrintList(layout: Layout, designs: readonly BinDesign[]): PrintListItem[] {
   const byKey = new Map<string, PrintListItem>();
   for (const bin of layout.bins) {
     const params = paramsForBin(bin, designs);
-    const name = bin.name.trim() || binDisplayName(bin);
+    // Unnamed bins are named by their printed size, not their footprint, so a
+    // turned bin and an upright one share a name (and a file).
+    const name = bin.name.trim() || binDisplayName({ name: '', ...binModelSize(bin) });
     // Same shape but different names are listed separately so files stay recognisable.
     const key = `${binParamsKey(params)}|${name}`;
     const item = byKey.get(key);

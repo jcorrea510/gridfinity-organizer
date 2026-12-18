@@ -3,17 +3,19 @@ import { Button } from '@/components/ui/Button';
 import { Section } from '@/components/ui/Section';
 import { binColorVar } from '@/config/palette';
 import { describeBinParams } from '@/lib/bin-generator/params';
-import { designBinOptions, placeDesign } from '@/features/designer/designActions';
+import {
+  designBinOptions,
+  openDesignInDesigner,
+  placeDesign,
+} from '@/features/designer/designActions';
 import { consumeSuppressedClick, startLibraryDrag } from '@/features/library/libraryDrag';
+import { setWorkspace } from '@/state/commands';
 import { designDisplayName, useDesignStore } from '@/state/designStore';
-import { usePrefsStore } from '@/state/prefsStore';
 
 /** Saved bin designs in the library: click or drag to place, or open the designer. */
 export function SavedBinsSection({ onAdd }: { onAdd?: () => void }) {
   const designs = useDesignStore((s) => s.designs);
-  const openDesign = useDesignStore((s) => s.openDesign);
-  const setPrefs = usePrefsStore((s) => s.setPrefs);
-  const toDesigner = () => setPrefs({ workspace: 'designer' });
+  const toDesigner = () => setWorkspace('designer');
 
   return (
     <Section
@@ -74,10 +76,7 @@ export function SavedBinsSection({ onAdd }: { onAdd?: () => void }) {
                   aria-label={`Edit ${name} in the bin designer`}
                   title="Edit in the bin designer"
                   className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-[5px] text-fg-3 group-focus-within:flex group-hover:flex hover:bg-surface-3 hover:text-fg"
-                  onClick={() => {
-                    openDesign(d.id);
-                    toDesigner();
-                  }}
+                  onClick={() => openDesignInDesigner(d.id)}
                 >
                   <PencilRuler size={14} />
                 </button>

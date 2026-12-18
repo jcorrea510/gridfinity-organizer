@@ -10,7 +10,7 @@ import {
   MAX_IMPORT_BYTES,
   SCHEMA_VERSION,
 } from '@/lib/persistence/schema';
-import { parseDesigns } from '@/lib/persistence/designs';
+import { parseDesignList } from '@/lib/persistence/designs';
 import { isRecord, parseLayout, type ValidationIssue } from '@/lib/persistence/validate';
 import type { BinDesign } from '@/types/design';
 import type { Layout } from '@/types/layout';
@@ -46,9 +46,13 @@ function structuredCloneSafe<T>(value: T): T {
 export interface ImportResult {
   /** Layouts that passed validation (possibly with repairs). */
   layouts: Layout[];
-  /** Per-layout issues, index-aligned with the source file's layouts. */
+  /**
+   * Everything that was repaired or skipped: layouts (`layouts[i]…`) first,
+   * then saved bins (`designs[i]`). Problems with saved bins are always
+   * warnings: they never stop the layouts from importing.
+   */
   issues: ValidationIssue[];
-  /** Saved bin designs found in the file (export files only). */
+  /** Saved bin designs found in the file (export files only). Invalid entries are skipped. */
   designs: BinDesign[];
   /** Set when the file could not be read at all. */
   fatal: string | null;
@@ -84,7 +88,6 @@ export function parseImportText(text: string): ImportResult {
 export function parseImportData(data: unknown): ImportResult {
   let rawLayouts: unknown[];
   let pathPrefix = 'layouts';
-  const designs = isRecord(data) ? parseDesigns(data.designs) : [];
 
   if (Array.isArray(data)) {
     rawLayouts = data;
@@ -120,6 +123,9 @@ export function parseImportData(data: unknown): ImportResult {
 
   if (rawLayouts.length === 0) return fatal('The file contains no layouts.');
 
+  const parsedDesigns = isRecord(data) ? parseDesignList(data.designs) : null;
+  const designs = parsedDesigns?.designs ?? [];
+
   const layouts: Layout[] = [];
   const issues: ValidationIssue[] = [];
   rawLayouts.forEach((raw, i) => {
@@ -129,6 +135,7 @@ export function parseImportData(data: unknown): ImportResult {
     issues.push(...result.issues);
     if (result.layout) layouts.push(result.layout);
   });
+  if (parsedDesigns) issues.push(...parsedDesigns.issues);
 
   if (layouts.length === 0) {
     return { layouts, issues, designs, fatal: 'None of the layouts in this file could be read.' };

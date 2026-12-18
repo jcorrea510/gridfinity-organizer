@@ -7,6 +7,7 @@ export interface BinGeometryState {
   result: GeometryResult | null;
   /** True while the current parameters are being built. */
   building: boolean;
+  /** Why the current parameters couldn't be built (`result` is then the last good one). */
   error: string | null;
 }
 
@@ -14,6 +15,14 @@ interface Settled {
   key: string;
   result: GeometryResult | null;
   error: string | null;
+}
+
+/** A readable sentence from whatever the worker threw. */
+export function geometryErrorMessage(e: unknown): string {
+  const raw = e instanceof Error ? e.message.trim() : typeof e === 'string' ? e.trim() : '';
+  if (!raw) return 'Something went wrong while building it.';
+  const text = raw.charAt(0).toUpperCase() + raw.slice(1);
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
 /**
@@ -30,14 +39,21 @@ export function useBinGeometry(params: BinParams, debounceMs = 90): BinGeometryS
     const timer = setTimeout(() => {
       buildGeometry(params).then(
         (result) => {
-          if (!cancelled) setSettled({ key, result, error: null });
+          if (cancelled) return;
+          // The store hands out a new params object on every edit; when the
+          // values (and so the cached result) are unchanged, skip the re-render.
+          setSettled((prev) =>
+            prev?.key === key && prev.result === result && prev.error === null
+              ? prev
+              : { key, result, error: null },
+          );
         },
         (e: unknown) => {
           if (cancelled) return;
           setSettled((prev) => ({
             key,
             result: prev?.result ?? null,
-            error: e instanceof Error ? e.message : 'Could not build this bin.',
+            error: geometryErrorMessage(e),
           }));
         },
       );

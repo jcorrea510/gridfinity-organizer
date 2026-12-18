@@ -30,10 +30,23 @@ function escapeXml(s: string): string {
   );
 }
 
-/** Shortest decimal that round-trips a float32 coordinate well enough for printing. */
-function n(v: number): string {
+/**
+ * Shortest decimal that reads back as exactly the same float32 coordinate, so
+ * the slicer gets the mesh bit for bit (and no two vertices can collapse).
+ */
+function coord(v: number): string {
+  if (v === 0 || !Number.isFinite(v)) return '0';
+  for (let digits = 6; digits < 9; digits++) {
+    const s = v.toPrecision(digits);
+    if (Math.fround(Number(s)) === v) return String(Number(s));
+  }
+  return String(Number(v.toPrecision(9)));
+}
+
+/** A placement offset (a double, not a float32), to 0.1 µm. */
+function offset(v: number): string {
   const r = Math.round(v * 10000) / 10000;
-  return Object.is(r, -0) ? '0' : String(r);
+  return Object.is(r, -0) || !Number.isFinite(r) ? '0' : String(r);
 }
 
 function modelXml(objects: readonly ThreeMfObject[], title: string): string {
@@ -50,7 +63,7 @@ function modelXml(objects: readonly ThreeMfObject[], title: string): string {
     parts.push(`<object id="${i + 1}" type="model" name="${escapeXml(obj.name)}"><mesh><vertices>`);
     const verts: string[] = [];
     for (let v = 0; v < p.length; v += 3) {
-      verts.push(`<vertex x="${n(p[v]!)}" y="${n(p[v + 1]!)}" z="${n(p[v + 2]!)}"/>`);
+      verts.push(`<vertex x="${coord(p[v]!)}" y="${coord(p[v + 1]!)}" z="${coord(p[v + 2]!)}"/>`);
     }
     parts.push(verts.join(''));
     parts.push('</vertices><triangles>');
@@ -65,7 +78,7 @@ function modelXml(objects: readonly ThreeMfObject[], title: string): string {
   objects.forEach((obj, i) => {
     const o = obj.offset ?? { x: 0, y: 0 };
     parts.push(
-      `<item objectid="${i + 1}" transform="1 0 0 0 1 0 0 0 1 ${n(o.x)} ${n(o.y)} ${n(o.z ?? 0)}"/>`,
+      `<item objectid="${i + 1}" transform="1 0 0 0 1 0 0 0 1 ${offset(o.x)} ${offset(o.y)} ${offset(o.z ?? 0)}"/>`,
     );
   });
   parts.push('</build></model>');

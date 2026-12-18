@@ -11,6 +11,11 @@ import {
 } from '@/lib/bin-generator/params';
 
 describe('sanitizeBinParams', () => {
+  it('allows 1U only for solid blocks', () => {
+    expect(sanitizeBinParams({ heightUnits: 1, solid: true }).heightUnits).toBe(1);
+    expect(sanitizeBinParams({ heightUnits: 1, solid: false }).heightUnits).toBe(2);
+  });
+
   it('fills defaults for missing or broken input', () => {
     expect(sanitizeBinParams(null)).toEqual(DEFAULT_BIN_PARAMS);
     expect(sanitizeBinParams({ gridX: 'abc', labelTab: 'huge', scoop: NaN })).toEqual(

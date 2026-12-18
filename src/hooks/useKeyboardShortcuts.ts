@@ -49,17 +49,23 @@ export function useKeyboardShortcuts(): void {
       const lower = key.toLowerCase();
       const store = useLayoutStore.getState();
 
-      // The bin designer has no layout on screen: only app-wide shortcuts apply.
+      // The bin designer has no layout on screen: only app-wide shortcuts
+      // apply, so nothing (undo, delete, arrows, copy/paste…) can change a
+      // layout the user can't see. The designer handles its own keys first
+      // and marks them handled with preventDefault.
       if (usePrefsStore.getState().workspace === 'designer') {
-        if (editable) return;
-        if (mod && !e.altKey && (lower === 'e' || lower === 'o' || lower === 's')) {
+        if (mod && !e.altKey && lower === 's') {
+          // Even in a text field: never the browser's "Save page" dialog.
           e.preventDefault();
-          if (lower === 'e') return ui.openDialog('export');
-          if (lower === 'o') return ui.openDialog('import');
-          toast.success('Use “Save bin” to keep this design', 'Saved bins stay in this browser.');
+          toast.info('Use “Save bin” to keep this design', 'Saved bins stay in this browser.');
           return;
         }
-        if (key === '?' && !mod) ui.openDialog('shortcuts');
+        if (editable) return;
+        if (mod && !e.altKey && (lower === 'e' || lower === 'o')) {
+          e.preventDefault();
+          return ui.openDialog(lower === 'e' ? 'export' : 'import');
+        }
+        if (key === '?' && !mod && !e.altKey) ui.openDialog('shortcuts');
         return;
       }
 

@@ -4,7 +4,7 @@
 import { LIMITS } from '@/config/gridfinity';
 import { isBinColorId } from '@/config/palette';
 import { sanitizeBinParams } from '@/lib/bin-generator/params';
-import { isRecord } from '@/lib/persistence/validate';
+import { isRecord, type ValidationIssue } from '@/lib/persistence/validate';
 import { createId } from '@/lib/utils/id';
 import type { BinDesign } from '@/types/design';
 
@@ -37,17 +37,57 @@ export function parseDesign(raw: unknown): BinDesign | null {
   };
 }
 
+export interface ParseDesignsResult {
+  designs: BinDesign[];
+  /** One warning per entry that was skipped (never errors: designs are optional). */
+  issues: ValidationIssue[];
+}
+
+/**
+ * Parse a list of designs, dropping invalid entries, duplicate ids and
+ * anything past `MAX_DESIGNS`, with a warning for each. `undefined`/`null`
+ * (no designs at all, as in files from before saved bins existed) is not a
+ * problem and gives no warning.
+ */
+export function parseDesignList(raw: unknown, path = 'designs'): ParseDesignsResult {
+  const issues: ValidationIssue[] = [];
+  if (raw === undefined || raw === null) return { designs: [], issues };
+  if (!Array.isArray(raw)) {
+    issues.push({ severity: 'warning', path, message: 'Saved bins must be a list; ignored.' });
+    return { designs: [], issues };
+  }
+  const designs: BinDesign[] = [];
+  const ids = new Set<string>();
+  let limitReported = false;
+  raw.forEach((item, i) => {
+    const at = `${path}[${i}]`;
+    if (designs.length >= MAX_DESIGNS) {
+      if (!limitReported) {
+        limitReported = true;
+        issues.push({
+          severity: 'warning',
+          path: at,
+          message: `Only ${MAX_DESIGNS} saved bins can be kept; the rest were skipped.`,
+        });
+      }
+      return;
+    }
+    const d = parseDesign(item);
+    if (!d) {
+      issues.push({ severity: 'warning', path: at, message: 'Not a saved bin; skipped.' });
+      return;
+    }
+    if (ids.has(d.id)) {
+      issues.push({ severity: 'warning', path: at, message: 'Duplicate saved bin id; skipped.' });
+      return;
+    }
+    ids.add(d.id);
+    designs.push(d);
+  });
+  return { designs, issues };
+}
+
 /** Parse a list of designs, dropping invalid entries and duplicate ids. */
 export function parseDesigns(raw: unknown): BinDesign[] {
-  if (!Array.isArray(raw)) return [];
-  const out: BinDesign[] = [];
-  const ids = new Set<string>();
-  for (const item of raw) {
-    const d = parseDesign(item);
-    if (!d || ids.has(d.id)) continue;
-    ids.add(d.id);
-    out.push(d);
-    if (out.length >= MAX_DESIGNS) break;
-  }
-  return out;
+  return parseDesignList(raw).designs;
 }

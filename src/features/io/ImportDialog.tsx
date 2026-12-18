@@ -8,9 +8,7 @@ import { type ImportResult, parseImportText } from '@/lib/persistence/serialize'
 import { cn } from '@/lib/utils/cn';
 import { readFileAsText } from '@/lib/utils/download';
 import { fitView } from '@/state/commands';
-import { useDesignStore } from '@/state/designStore';
-import { useLayoutStore } from '@/state/layoutStore';
-import { toast } from '@/state/toastStore';
+import { importParsedFile } from '@/state/io';
 import { useUiStore } from '@/state/uiStore';
 
 export function ImportDialog() {
@@ -64,38 +62,9 @@ function ImportDialogContent({ onClose }: { onClose: () => void }) {
   };
 
   const doImport = () => {
-    if (!result) return;
-    let layouts = result.layouts.filter((_, i) => chosen.has(i));
-    if (layouts.length === 0) return;
-    let designNote: string | undefined;
-    if (result.designs.length > 0) {
-      const { added, idMap } = useDesignStore.getState().importDesigns(result.designs);
-      // Point bins at the designs as they are stored here.
-      layouts = layouts.map((l) => ({
-        ...l,
-        bins: l.bins.map((b) => {
-          if (!b.designId) return b;
-          const id = idMap[b.designId];
-          return id ? { ...b, designId: id } : b;
-        }),
-      }));
-      if (added > 0)
-        designNote = `Also added ${added} saved ${added === 1 ? 'bin' : 'bins'} to My bins.`;
-    }
-    const ids = useLayoutStore.getState().importLayouts(layouts);
-    if (ids.length < layouts.length) {
-      toast.warning(
-        `Imported ${ids.length} of ${layouts.length} layouts`,
-        'The layout limit was reached.',
-      );
-    } else {
-      toast.success(
-        ids.length === 1
-          ? `Imported “${useLayoutStore.getState().layouts[ids[0]!]?.name}”`
-          : `Imported ${ids.length} layouts`,
-        designNote,
-      );
-    }
+    if (!result || chosen.size === 0) return;
+    const { layoutIds } = importParsedFile(result, chosen);
+    if (layoutIds.length === 0) return;
     onClose();
     requestAnimationFrame(fitView);
   };
@@ -217,6 +186,8 @@ function ImportDialogContent({ onClose }: { onClose: () => void }) {
         <div className="mt-3">
           <p className="mb-1.5 text-[12px] font-semibold text-fg">
             Found {result.layouts.length} {result.layouts.length === 1 ? 'layout' : 'layouts'}
+            {result.designs.length > 0 &&
+              ` and ${result.designs.length} saved ${result.designs.length === 1 ? 'bin' : 'bins'}`}
           </p>
           <ul className="scroll-thin max-h-[180px] space-y-0.5 overflow-y-auto rounded-[6px] border border-line p-1.5">
             {result.layouts.map((l, i) => (
@@ -249,7 +220,8 @@ function ImportDialogContent({ onClose }: { onClose: () => void }) {
           <summary className="flex cursor-pointer items-center gap-1.5 font-medium text-warning">
             <AlertTriangle size={14} aria-hidden="true" />
             {errors.length > 0 && `${errors.length} skipped · `}
-            {warnings.length} {warnings.length === 1 ? 'value was' : 'values were'} repaired
+            {warnings.length} {warnings.length === 1 ? 'value was' : 'values were'} repaired or
+            skipped
           </summary>
           <ul className="scroll-thin mt-1.5 max-h-[140px] space-y-0.5 overflow-y-auto text-fg-2">
             {[...errors, ...warnings].slice(0, 50).map((issue, i) => (

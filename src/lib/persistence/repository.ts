@@ -57,9 +57,19 @@ export class StorageWriteError extends Error {
 export const STORAGE_PREFIX = 'gfo:v1:';
 const INDEX_KEY = `${STORAGE_PREFIX}index`;
 const LAYOUT_PREFIX = `${STORAGE_PREFIX}layout:`;
-const BACKUP_PREFIX = `${STORAGE_PREFIX}backup:`;
+export const BACKUP_PREFIX = `${STORAGE_PREFIX}backup:`;
 
-function isQuotaError(e: unknown): boolean {
+/**
+ * Storage key for a raw backup of a damaged entry, e.g.
+ * `gfo:v1:backup:1700000000000:designs` for `gfo:v1:designs`.
+ */
+export function backupKey(key: string, now = Date.now()): string {
+  const name = key.startsWith(STORAGE_PREFIX) ? key.slice(STORAGE_PREFIX.length) : key;
+  return `${BACKUP_PREFIX}${now}:${name}`;
+}
+
+/** True for the errors browsers throw when localStorage is full. */
+export function isQuotaError(e: unknown): boolean {
   if (!(e instanceof DOMException) && !(e instanceof Error)) return false;
   const name = (e as { name?: string }).name ?? '';
   const code = (e as { code?: number }).code;
@@ -134,10 +144,7 @@ export class LocalLayoutRepository implements LayoutRepository {
 
   private backup(key: string, raw: string): void {
     try {
-      this.storage.setItem(
-        `${BACKUP_PREFIX}${Date.now()}:${key.slice(STORAGE_PREFIX.length)}`,
-        raw,
-      );
+      this.storage.setItem(backupKey(key), raw);
     } catch {
       // Best effort only — never block loading because a backup failed.
     }
