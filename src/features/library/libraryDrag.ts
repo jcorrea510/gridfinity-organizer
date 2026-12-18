@@ -12,13 +12,13 @@ import { CELL_PX, screenToWorld } from '@/lib/canvas/coords';
 import { OccupancyGrid } from '@/lib/geometry/placement';
 import { rectInBounds } from '@/lib/geometry/rect';
 import { canvasPointFromClient } from '@/features/canvas/canvasRegistry';
-import { addBin } from '@/state/commands';
+import { addBin, type AddBinOptions } from '@/state/commands';
 import { IDLE, useInteractionStore } from '@/state/interactionStore';
 import { getActiveLayout } from '@/state/layoutStore';
 import { getViewport } from '@/state/viewStore';
 
 interface GhostState {
-  ghost: { size: SizePreset; x: number; y: number; overCanvas: boolean } | null;
+  ghost: { size: SizePreset; label?: string; x: number; y: number; overCanvas: boolean } | null;
 }
 
 export const useLibraryGhost = create<GhostState>()(() => ({ ghost: null }));
@@ -34,7 +34,16 @@ export function consumeSuppressedClick(): boolean {
   return s;
 }
 
-export function startLibraryDrag(e: React.PointerEvent, size: SizePreset): void {
+/**
+ * @param options extra bin settings for the drop (e.g. a saved design's height and name).
+ * @param label   text shown on the drag ghost instead of the size.
+ */
+export function startLibraryDrag(
+  e: React.PointerEvent,
+  size: SizePreset,
+  options: Omit<AddBinOptions, 'at'> = {},
+  label?: string,
+): void {
   if (e.button !== 0 || e.pointerType === 'touch') return;
   const start = { x: e.clientX, y: e.clientY };
   let dragging = false;
@@ -46,7 +55,7 @@ export function startLibraryDrag(e: React.PointerEvent, size: SizePreset): void 
     if (!layout) return;
     const local = canvasPointFromClient(clientX, clientY);
     useLibraryGhost.setState({
-      ghost: { size, x: clientX, y: clientY, overCanvas: local !== null },
+      ghost: { size, label, x: clientX, y: clientY, overCanvas: local !== null },
     });
     if (!local) {
       target = null;
@@ -104,7 +113,7 @@ export function startLibraryDrag(e: React.PointerEvent, size: SizePreset): void 
       const at = target;
       cleanup();
       if (at) {
-        addBin(size, { at });
+        addBin(size, { ...options, at });
         document.getElementById('canvas-viewport')?.focus({ preventScroll: true });
       }
       return;

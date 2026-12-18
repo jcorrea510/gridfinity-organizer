@@ -9,7 +9,7 @@
 import type { SizePreset } from '@/config/gridfinity';
 import { binWorldRect, cellsWorldRect } from '@/lib/canvas/coords';
 import type { AlignMode, DistributeAxis } from '@/lib/geometry/align';
-import { boundsOf, type Point } from '@/lib/geometry/rect';
+import { boundsOf, normalizeRotation, type Point } from '@/lib/geometry/rect';
 import { binDisplayName } from '@/lib/layout/factory';
 import {
   addBin as addBinOp,
@@ -33,10 +33,11 @@ import {
   updateSettings,
 } from '@/lib/layout/operations';
 import { parseImportData } from '@/lib/persistence/serialize';
+import { IDLE, useInteractionStore } from '@/state/interactionStore';
 import { getActiveLayout, useLayoutStore } from '@/state/layoutStore';
-import { usePrefsStore } from '@/state/prefsStore';
+import { usePrefsStore, type Workspace } from '@/state/prefsStore';
 import { announce, toast } from '@/state/toastStore';
-import { confirmAction } from '@/state/uiStore';
+import { confirmAction, useUiStore } from '@/state/uiStore';
 import { getViewport, useViewStore } from '@/state/viewStore';
 import type { Bin, BinGeometry, BinPatch, GridSize, Layout, LayoutSettings } from '@/types/layout';
 
@@ -69,6 +70,11 @@ export interface AddBinOptions {
   /** Place at this cell (falls back to the nearest free spot). */
   at?: Point;
   meta?: NewBinSpec['meta'];
+  /**
+   * When the bin doesn't fit as it is, try it a quarter turn round (its
+   * `rotation` records the turn, so its print file keeps its own shape).
+   */
+  rotateToFit?: boolean;
 }
 
 export function addBin(size: SizePreset, options: AddBinOptions = {}): string | null {
@@ -79,16 +85,30 @@ export function addBin(size: SizePreset, options: AddBinOptions = {}): string | 
     h: options.h ?? prefs.newBinHeight,
     meta: options.meta,
   };
-  const result = store().apply((l) =>
-    options.at ? addBinAt(l, spec, options.at) : addBinOp(l, spec),
-  );
+  const place = (l: Layout, s: NewBinSpec) =>
+    options.at ? addBinAt(l, s, options.at) : addBinOp(l, s);
+  let turned = false;
+  const result = store().apply((l) => {
+    const first = place(l, spec);
+    if (first.ok || !options.rotateToFit || spec.w === spec.d) return first;
+    const rotation = normalizeRotation((spec.meta?.rotation ?? 0) + 90);
+    const second = place(l, { ...spec, w: spec.d, d: spec.w, meta: { ...spec.meta, rotation } });
+    turned = second.ok;
+    return second.ok ? second : first;
+  });
   if (!report(result)) return null;
-  prefs.pushRecentSize({ w: size.w, d: size.d });
+  // Saved designs have their own list in the library; keep "recent" for plain sizes.
+  if (!spec.meta?.designId) prefs.pushRecentSize({ w: size.w, d: size.d });
   const id = result.selection?.[0] ?? null;
   if (id) {
     revealBins([id]);
     const bin = result.layout.bins.find((b) => b.id === id);
-    if (bin) announce(`Added ${bin.w} by ${bin.d} bin at column ${bin.x}, row ${bin.y}.`);
+    if (bin) {
+      announce(
+        `Added ${bin.w} by ${bin.d} bin at column ${bin.x}, row ${bin.y}${turned ? ', turned to fit' : ''}.`,
+      );
+    }
+    if (turned) toast.info('Turned a quarter turn to fit', 'It didn’t fit the other way round.');
   }
   return id;
 }
@@ -280,6 +300,28 @@ export function cycleSelection(direction: 1 | -1): boolean {
   if (!next) return false;
   focusBin(next.id);
   return true;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Workspace                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Switch between the drawer layout editor and the bin designer. Anything
+ * transient from the layout editor (context menu, phone sheets, a drag in
+ * progress, an open undo group) is closed so it can't act while hidden.
+ */
+export function setWorkspace(workspace: Workspace): void {
+  const prefs = usePrefsStore.getState();
+  if (prefs.workspace === workspace) return;
+  const ui = useUiStore.getState();
+  ui.closeContextMenu();
+  if (ui.mobilePanel) ui.setMobilePanel(null);
+  if (useInteractionStore.getState().interaction.kind !== 'idle') {
+    useInteractionStore.getState().set(IDLE);
+  }
+  store().sealHistory();
+  prefs.setPrefs({ workspace });
 }
 
 /* -------------------------------------------------------------------------- */

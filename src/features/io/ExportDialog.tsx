@@ -3,9 +3,9 @@ import { ClipboardCopy, Download, FileJson } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { SCHEMA_VERSION } from '@/lib/persistence/schema';
-import { serializeLayouts } from '@/lib/persistence/serialize';
 import { cn } from '@/lib/utils/cn';
-import { exportLayouts } from '@/state/io';
+import { useDesignStore } from '@/state/designStore';
+import { exportLayouts, exportPayload, exportText } from '@/state/io';
 import { useLayoutStore } from '@/state/layoutStore';
 import { toast } from '@/state/toastStore';
 import { useUiStore } from '@/state/uiStore';
@@ -26,22 +26,28 @@ function ExportDialogContent({ onClose }: { onClose: () => void }) {
   const activeId = useLayoutStore((s) => s.activeId);
   const [scope, setScope] = useState<Scope>('current');
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(activeId ? [activeId] : []));
+  // Re-render when saved bins change: they are part of the file.
+  const designCount = useDesignStore((s) => s.designs.length);
 
-  const ids =
+  const ids: readonly string[] | 'all' =
     scope === 'current'
       ? activeId
         ? [activeId]
         : []
       : scope === 'all'
-        ? order
+        ? 'all'
         : order.filter((id) => chosen.has(id));
-  const selected = ids.map((id) => layouts[id]).filter((l): l is Layout => !!l);
-  const bytes = new Blob([serializeLayouts(selected)]).size;
+  const selected = (ids === 'all' ? order : ids)
+    .map((id) => layouts[id])
+    .filter((l): l is Layout => !!l);
+  const text = exportText(ids);
+  const bytes = new Blob([text]).size;
   const binCount = selected.reduce((n, l) => n + l.bins.length, 0);
+  const savedBins = designCount > 0 ? exportPayload(ids).designs.length : 0;
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(serializeLayouts(selected));
+      await navigator.clipboard.writeText(exportText(ids));
       toast.success('Copied JSON to the clipboard');
     } catch {
       toast.error('Could not access the clipboard', 'Use Download instead.');
@@ -137,6 +143,7 @@ function ExportDialogContent({ onClose }: { onClose: () => void }) {
         <FileJson size={15} className="shrink-0" aria-hidden="true" />
         <span className="tabular">
           {selected.length} {selected.length === 1 ? 'layout' : 'layouts'} · {binCount} bins ·{' '}
+          {savedBins > 0 && `${savedBins} saved ${savedBins === 1 ? 'bin' : 'bins'} · `}
           {bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`} · format version{' '}
           {SCHEMA_VERSION}
         </span>

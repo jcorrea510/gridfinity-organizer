@@ -217,6 +217,9 @@ function parseBin(
     notes: readString(raw, 'notes', path, issues, LIMITS.maxTextLength),
     tags,
     color: isBinColorId(color) ? color : 'neutral',
+    ...(typeof raw.designId === 'string' && raw.designId.trim()
+      ? { designId: raw.designId.trim().slice(0, 100) }
+      : {}),
   };
 }
 

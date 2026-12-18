@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "gridfinity-organizer.v1.schema.json",
   "title": "Gridfinity Organizer export file (version 1)",
-  "description": "Layouts exported from Gridfinity Organizer. All geometry is in integer Gridfinity units (1U = 42 mm horizontally, 7 mm vertically); physical millimetre values are derived, never stored. The importer is lenient: it also accepts a single Layout object or an array of Layouts, and repairs out-of-range values with warnings.",
+  "description": "Layouts, and optionally saved bin designs, exported from Gridfinity Organizer. All layout geometry is in integer Gridfinity units (1U = 42 mm horizontally, 7 mm vertically); physical millimetre values are derived, never stored. The importer is lenient: it also accepts a single Layout object or an array of Layouts, and repairs out-of-range values with warnings.",
   "type": "object",
   "required": ["format", "version", "layouts"],
   "properties": {
@@ -30,6 +30,12 @@
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/layout" }
+    },
+    "designs": {
+      "description": "Saved bin designs (\"My bins\") from the bin designer. Optional: files without it, including files written before the bin designer existed, stay valid. Bins refer to a design by its id in `designId`. The importer reads at most 500 designs and drops repeated ids.",
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/design" }
     }
   },
   "$defs": {
@@ -102,19 +108,12 @@
         "category": { "type": "string", "maxLength": 120 },
         "notes": { "type": "string", "maxLength": 2000 },
         "tags": { "type": "array", "maxItems": 32, "items": { "type": "string", "maxLength": 40 } },
-        "color": {
-          "enum": [
-            "neutral",
-            "slate",
-            "blue",
-            "teal",
-            "green",
-            "amber",
-            "orange",
-            "red",
-            "violet",
-            "pink"
-          ]
+        "color": { "$ref": "#/$defs/color" },
+        "designId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Id of the saved design in `designs` this bin was placed from. Optional; absent for plain bins. The bin's print file uses that design's settings at the bin's own size, height and stacking lip."
         }
       }
     },
@@ -137,6 +136,170 @@
               }
             }
           ]
+        }
+      }
+    },
+    "color": {
+      "description": "Identification colour (palette id).",
+      "enum": [
+        "neutral",
+        "slate",
+        "blue",
+        "teal",
+        "green",
+        "amber",
+        "orange",
+        "red",
+        "violet",
+        "pink"
+      ]
+    },
+    "design": {
+      "description": "A saved bin design: generator parameters plus the details shown under My bins.",
+      "type": "object",
+      "required": ["params"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Unique id, e.g. \"design_…\". Generated when missing; replaced on import if it clashes with a different design."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Empty means the app shows a description of the bin instead, e.g. \"2×3 · 6U · lip\"."
+        },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "color": { "$ref": "#/$defs/color" },
+        "params": { "$ref": "#/$defs/binParams" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "binParams": {
+      "description": "Parameters of the parametric bin generator. Every field is optional on import: a missing or invalid value falls back to its default, and numbers are clamped into range and rounded (whole numbers for counts and units, two decimals otherwise).",
+      "type": "object",
+      "if": { "not": { "properties": { "solid": { "const": true } }, "required": ["solid"] } },
+      "then": { "properties": { "heightUnits": { "minimum": 2 } } },
+      "properties": {
+        "gridX": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 2,
+          "description": "Footprint left to right, in grid units. Outer size = 42·gridX − 0.5 mm."
+        },
+        "gridY": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 2,
+          "description": "Footprint front to back, in grid units. Outer size = 42·gridY − 0.5 mm."
+        },
+        "heightUnits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24,
+          "default": 6,
+          "description": "Height units (7 mm), including the base and excluding the lip. 2U is the smallest bin with an interior; a solid block can be 1U."
+        },
+        "stackingLip": {
+          "type": "boolean",
+          "default": true,
+          "description": "Stacking lip on top of the walls (+4.4 mm). Ignored when solid is true."
+        },
+        "solid": {
+          "type": "boolean",
+          "default": false,
+          "description": "A solid block (spacer) with no pocket. Compartments, scoop, label shelf and wall thickness then have no effect."
+        },
+        "compartmentsX": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "default": 1,
+          "description": "Compartments left to right."
+        },
+        "compartmentsY": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "default": 1,
+          "description": "Compartments front to back."
+        },
+        "wallMm": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 3,
+          "default": 0.95,
+          "description": "Outer wall thickness (mm)."
+        },
+        "dividerMm": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 4,
+          "default": 1.2,
+          "description": "Divider thickness (mm)."
+        },
+        "dividerDropMm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "default": 0,
+          "description": "How far the dividers stop below the top of the walls (mm). 0 = full height."
+        },
+        "scoop": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.6,
+          "description": "Finger scoop along the front of each compartment, from 0 (none) to 1 (largest)."
+        },
+        "labelTab": {
+          "enum": ["none", "full", "left", "center", "right"],
+          "default": "full",
+          "description": "Label shelf along the back of each compartment: none, the full width, or a shorter shelf on the left, in the centre or on the right."
+        },
+        "labelTabDepthMm": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 24,
+          "default": 12,
+          "description": "Depth of the label shelf, front to back (mm)."
+        },
+        "magnetHoles": {
+          "type": "boolean",
+          "default": false,
+          "description": "Pockets for 6 × 2 mm magnets in the underside."
+        },
+        "screwHoles": {
+          "type": "boolean",
+          "default": false,
+          "description": "Holes for M3 screws in the underside."
+        },
+        "holePlacement": {
+          "enum": ["all", "corners"],
+          "default": "all",
+          "description": "Which holes are made: four under every grid cell, or only the bin's four outer corners."
+        },
+        "magnetHoleDiameterMm": {
+          "type": "number",
+          "minimum": 5.6,
+          "maximum": 8.5,
+          "default": 6.5,
+          "description": "Magnet pocket diameter (mm)."
+        },
+        "magnetHoleDepthMm": {
+          "type": "number",
+          "minimum": 1.2,
+          "maximum": 4,
+          "default": 2.4,
+          "description": "Magnet pocket depth (mm)."
+        },
+        "quality": {
+          "enum": ["draft", "normal", "fine"],
+          "default": "normal",
+          "description": "Mesh resolution for curves."
         }
       }
     }

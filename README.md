@@ -14,8 +14,13 @@ each bin holds, and see precisely how much physical space the finished organizer
   independent layouts, each with its own grid, bins and settings.
 - **Search and organize.** Name bins and record their contents, category, tags, colour and
   notes, then find them with search ("M3", "2x3", "6u") or filters.
+- **Bin designer.** Generate printable Gridfinity bins with compartments, finger scoops,
+  label shelves and magnet or screw holes. Check them in a live 3D preview, download STL or
+  3MF files, see whether they fit on Bambu Lab printers, and place saved bins in a layout.
+- **Print files for a whole drawer.** Download one STL per bin from the inspector, or a zip
+  of every distinct bin in a layout with a list of how many of each to print.
 - **Autosave, export and import.** Everything is saved in the browser as you work, and you
-  can export or import JSON in a documented format.
+  can export or import JSON in a documented format, including your saved bins.
 - **Built for desktop, usable anywhere.** Light and dark themes, full keyboard support, and
   layouts rearranged for tablets and phones.
 
@@ -89,6 +94,56 @@ The statistics panel updates as you work. It shows bins, occupied and empty cell
 utilization, overall width and depth, the tallest bin, and overall height including the
 baseplate and stacking lips. Overlapping or out-of-bounds bins are highlighted and counted.
 
+### Designing bins
+
+Switch the top bar from **Layout** to **Bin designer** to make your own printable bins. On
+tablets and phones the switch shows icons instead of words.
+
+1. **Start.** Pick a preset under **Start from** (Small parts, Screw sorter, Tool tray, Deep
+   bin, Grid of cups or Spacer), or begin with the default: a 2×2 bin, 6U tall, with a
+   stacking lip, a finger scoop and a full-width label shelf. **New** under **My bins**
+   starts over.
+2. **Size it.** Set the width and depth in grid units (1–20) and the height in height units
+   (2U–24U). The fields show the result in millimetres. Turn off the stacking lip to fit
+   under a lid or in a shallow drawer, or turn on **Solid block** for a spacer with no
+   pocket (a solid block can be as short as 1U).
+3. **Shape the inside.** Set the compartments across and front to back (up to 12 each), the
+   divider thickness, and how far to lower the dividers below the rim. Choose the size of the
+   finger scoop (0–100 %) and a label shelf (none, full width, left, middle or right) and its
+   depth. Under **Base**, add magnet holes, M3 screw holes or both, under every grid cell or
+   only at the bin's corners, and adjust the magnet pocket's diameter and depth for a looser
+   or tighter fit. **Walls and detail** sets the wall thickness and how smooth curves are
+   (Draft, Normal or Fine), and can reset everything except the size to the standard values.
+4. **Check it.** The preview rebuilds as you change settings. Switch between the **3D**,
+   **Front**, **Top** and **Base** views, use **Cut view** to see the walls and floor in
+   section, and turn **Edges** on or off. Drag to turn the bin, scroll to zoom and right-drag
+   to pan. The corner readout shows the outer size in millimetres. If a combination can't be
+   built, for example compartments narrower than 3 mm, the preview says so and keeps the last
+   bin that worked.
+5. **Save and print.** Give the bin a name, colour and notes, then press **Save bin** (or
+   <kbd>Enter</kbd> in the name field). It appears under **My bins**. Later edits show
+   _Unsaved changes_ until you press **Save changes**, and **Save as new** keeps the original.
+   **STL** and **3MF** download a print file, named after the bin and its size, such as
+   `drill-bits-3x2x6u.stl`. The **Print** section shows whether the bin fits on a Bambu Lab
+   A1 mini, A1 or P1/P2S/X1, including when it only fits turned 90°.
+6. **Use it in a layout.** **Place in "…"** saves the bin and adds it to the open layout.
+   Saved bins are also listed under **My bins** in the **Library** tab: click one to add it,
+   or drag it onto the grid. A bin that doesn't fit the way it was designed is placed a
+   quarter turn round. Each saved bin's **…** menu in the designer can place, download,
+   duplicate or delete it. A deleted bin can be restored with **Undo** in the notification.
+
+Back in the layout, the inspector's **Print file** section builds the selected bin at its
+current size, height and stacking lip. **Download STL** uses the saved bin it was placed
+from, or a standard open bin with a scoop and a label shelf. **Edit design** opens the saved
+bin in the designer, with the bin's size, height and lip if you changed them, and
+**Customize** starts a new design at that bin's size. The **Layout** tab's **Download all
+print files (.zip)** builds one STL for each distinct bin and adds `print-list.txt`, which
+says how many of each to print.
+
+Saved bins and the design you are working on are kept in this browser. Exporting every
+layout includes every saved bin, and exporting some layouts includes the saved bins they
+use. Importing a file adds the saved bins that come with its layouts to **My bins**.
+
 ### Keyboard shortcuts
 
 Press <kbd>?</kbd> in the app to see the full list. On macOS, use <kbd>⌘</kbd> wherever
@@ -109,6 +164,12 @@ Press <kbd>?</kbd> in the app to see the full list. On macOS, use <kbd>⌘</kbd>
 | Pan                              | Scroll, or <kbd>Space</kbd> + drag                                                     |
 | Zoom                             | <kbd>Ctrl</kbd> + scroll, pinch, <kbd>+</kbd> / <kbd>−</kbd>                           |
 | Fit layout / zoom to selection   | <kbd>Shift</kbd> + <kbd>1</kbd> / <kbd>Shift</kbd> + <kbd>2</kbd>                      |
+| Export / import                  | <kbd>Ctrl</kbd> + <kbd>E</kbd> / <kbd>Ctrl</kbd> + <kbd>O</kbd>                        |
+
+In the bin designer, the layout shortcuts above are switched off, and there is no undo.
+<kbd>Ctrl</kbd> + <kbd>E</kbd>, <kbd>Ctrl</kbd> + <kbd>O</kbd> and <kbd>?</kbd> still work,
+<kbd>Ctrl</kbd> + <kbd>S</kbd> (or <kbd>Enter</kbd> in the name field) saves the bin, and
+<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> saves an already saved bin as a new one.
 
 ---
 
@@ -186,25 +247,31 @@ Gridfinity was created by Zack Freedman.
 ## Architecture
 
 **Stack:** React 19, TypeScript (strict), Vite, Tailwind CSS 4, Zustand, and lucide icons.
-Tests use Vitest, Testing Library and Playwright. There is no UI component framework: dialogs
+The bin designer adds [three.js](https://threejs.org/) for its 3D view and
+[Manifold](https://github.com/elalish/manifold) (`manifold-3d`, WebAssembly) for its
+geometry. Tests use Vitest, Testing Library and Playwright. There is no UI component framework: dialogs
 use the native `<dialog>` element, and menus, tooltips and form controls are small,
 accessible components in `src/components/ui`.
 
 ```
 src/
 ├── config/          Gridfinity specification, presets, colour palette (data only)
-├── types/           Domain model (Layout, Bin, …)
+├── types/           Domain model (Layout, Bin, BinDesign, …)
 ├── lib/             Pure, framework-free logic (fully unit tested)
 │   ├── gridfinity/  dimensions.ts (unit ↔ mm), measurement.ts (display formatting)
+│   ├── bin-generator/ bin parameters, limits, printer profiles, presets, CSG geometry
+│   ├── export/      binary STL, 3MF and ZIP writers
 │   ├── geometry/    rects, occupancy-grid placement/collision checks, align/distribute
 │   ├── canvas/      coordinate conversion grid ↔ world ↔ screen, zoom/fit maths
 │   ├── layout/      factory, editing operations, stats, search
 │   ├── history/     generic undo/redo with coalescing
-│   ├── persistence/ export schema, validation, (de)serialisation, storage repository
+│   ├── persistence/ export schema, validation, (de)serialisation, storage repository,
+│   │                saved-design validation
 │   └── preview/     isometric projection and paint ordering for the 3D view
-├── state/           Zustand stores, commands (user actions), autosave, app wiring
+├── state/           Zustand stores, commands (user actions), autosave, app wiring;
+│                    designStore.ts holds saved bin designs and the designer's draft
 ├── features/        UI by feature: canvas, inspector, library, bins, layout panel,
-│                    layouts, io, help, onboarding, preview3d, shell
+│                    layouts, io, help, onboarding, preview3d, designer, shell
 ├── components/      Shared UI primitives and the error boundary
 ├── hooks/           Keyboard shortcuts, theme, media queries, file drop, stats cache
 └── data/            Starter templates
@@ -231,8 +298,9 @@ UI event ─▶ command (state/commands.ts) ─▶ store.apply(op) ─▶ pure o
   identity, so snapshots are cheap. Keystrokes in text fields are coalesced into one undo step.
 - **Stores.** `layoutStore` holds the documents, selection and history. `viewStore` holds pan
   and zoom per layout, the filter and the clipboard. `interactionStore` holds transient drag
-  and marquee state. `prefsStore` holds persisted preferences, and `uiStore` holds dialogs and
-  panels. High-frequency state is kept apart from document subscribers.
+  and marquee state. `prefsStore` holds persisted preferences, including which workspace is
+  open, and `uiStore` holds dialogs and panels. `designStore` holds saved bin designs and the
+  designer's draft. High-frequency state is kept apart from document subscribers.
 
 ### Rendering and performance
 
@@ -254,6 +322,49 @@ The canvas is DOM/SVG in a single transformed "world" layer.
 Measured on the production build with about 800 bins: dragging, panning and zooming hold
 60 fps, and selecting everything takes about 110 ms.
 
+### Bin designer and print files
+
+```
+DesignerParams ─▶ designStore.draft ─▶ useBinGeometry (debounced)
+                                             │
+                                             ▼
+                   geometryClient (cache, shared requests) ─▶ geometry.worker
+                                                                   │  generateBin
+                                                                   ▼  (Manifold WASM)
+ BinViewport (three.js) ◀── preview mesh ──┬── BinGeometry (typed arrays, transferred)
+ STL / 3MF / ZIP writers ◀── print mesh ───┘
+```
+
+- **One parameter object.** `BinParams` (`lib/bin-generator/params.ts`) describes a whole
+  bin as plain JSON. `sanitizeBinParams` repairs any input against `DESIGN_LIMITS` and
+  `DEFAULT_BIN_PARAMS`, so stored, imported and edited values are always valid. The same
+  file derives the outer size, the printer fit checks (`PRINTERS`), descriptions and file
+  names.
+- **Solid geometry.** `generateBin` (`lib/bin-generator/generate.ts`) builds the bin with the
+  Manifold CSG kernel: feet with the Gridfinity base profile, walls, stacking lip,
+  compartments, scoops, label shelves and holes are unions and subtractions of solids. The
+  result is always a watertight mesh, so STL and 3MF files slice without repairs. It follows
+  the Gridfinity Rebuilt conventions and takes the Gridfinity dimensions from
+  `GRIDFINITY_SPEC`. The function is pure, so the unit tests run it in Node.
+- **Off the main thread.** `features/designer/geometry.worker.ts` loads the WebAssembly
+  module once and runs `generateBin`. `geometryClient.ts` shares one request between callers
+  asking for the same parameters, caches the 12 most recent results, and starts a new worker
+  if one crashes. `useBinGeometry` coalesces rapid edits and ignores stale results, keeping
+  the previous bin on screen while the next one builds.
+- **Two meshes per bin.** The print mesh has shared vertices for export. The preview mesh is
+  split along sharp edges and has normals for shading. `BinViewport` draws it with three.js,
+  only when something changes, and uses a clipping plane for the cut view.
+- **File writers.** `lib/export` writes binary STL, 3MF (a ZIP package with an XML model in
+  millimetres) and plain ZIP archives without dependencies.
+- **Loaded on demand.** The designer view and three.js are in a separate chunk that loads
+  when the designer first opens. The worker and its WebAssembly module load the first time a
+  bin is built, in the designer or from a print-file button in the layout editor.
+- **Placing designs.** A bin placed from a saved design stores its id in `designId`.
+  `features/designer/designActions.ts` turns a layout bin back into `BinParams`: the
+  design's settings at the bin's current size, height and stacking lip, or a standard open
+  bin if it has no design. The inspector, the layout panel's zip download and the designer
+  share these functions.
+
 ### Persistence
 
 `LayoutRepository` (`lib/persistence/repository.ts`) is an async interface with
@@ -266,8 +377,17 @@ Stored data is validated when it loads. A corrupted entry is skipped, backed up 
 quota, are shown in the top bar and as a toast. If another tab changes the same data, the app
 offers to reload.
 
+Saved bin designs are stored separately by `designStore` under `gfo:v1:designs`
+(`{ "version": 1, "designs": [...] }`, up to 500), and the designer's draft under
+`gfo:v1:design-draft`, so a half-finished design survives a reload. Both are validated when
+they load. Damaged entries are backed up under `gfo:v1:backup:*` and reported, as for
+layouts, and a failed write is reported with a toast. When another tab saves a design, the
+list updates in every open tab, while each tab keeps its own draft. Preferences, including
+whether the layout editor or the bin designer is open, are stored under `gfo:v1:prefs`.
+
 To add a cloud backend, implement `LayoutRepository` and construct it in
-[`src/state/app.ts`](src/state/app.ts). Nothing else needs to change.
+[`src/state/app.ts`](src/state/app.ts). Nothing else needs to change. Saved designs are not
+part of the repository yet. They live in `designStore`.
 
 ---
 
@@ -315,12 +435,23 @@ interface Bin {
     | 'red'
     | 'violet'
     | 'pink';
+  designId?: string; // saved design this bin was placed from, if any
+}
+
+interface BinDesign {
+  id: string;
+  name: string;
+  notes: string;
+  color: Bin['color'];
+  params: BinParams; // generator settings, see src/lib/bin-generator/params.ts
+  createdAt: string; // ISO-8601
+  updatedAt: string;
 }
 ```
 
-All geometry is stored as integers in grid units. Millimetres are always derived, so stored
-data stays exact. The model is plain JSON, so it can move into a database or API without
-translation.
+All layout geometry is stored as integers in grid units. Millimetres are always derived, so
+stored data stays exact. The model is plain JSON, so it can move into a database or API
+without translation.
 
 The export format is documented in [docs/data-format.md](docs/data-format.md), with a JSON
 Schema at
@@ -344,12 +475,18 @@ npm run test:e2e    # end-to-end (Playwright, production build)
   collision checks and free-space search, align and distribute, every layout operation,
   statistics, search, undo/redo with coalescing, serialisation round-trips, validation of
   malformed and hostile input, corrupted-storage recovery, managing multiple layouts, the
-  isometric paint order, and the example templates.
+  isometric paint order, and the example templates. For the bin designer they cover
+  parameter repair and limits, printer fit checks and file names, watertight geometry with
+  exact outer dimensions (Manifold running in Node), the STL, 3MF and ZIP writers, the design
+  store, placing designs in layouts, and design round-trips through export files. A schema
+  test validates real export files against the published JSON Schema and checks that the
+  schema's ranges, defaults and option lists match the code.
 - **Integration tests** render the whole app with Testing Library to check that adding,
   naming, deleting, undoing, switching layouts and confirming destructive actions work.
 - **End-to-end tests** run the production build in Chromium, on desktop and on an emulated
   phone. They cover dragging, persistence across reloads, collision feedback, an
-  export → import round trip, malformed imports and the mobile flow.
+  export → import round trip, malformed imports, the mobile flow, and designing, saving,
+  downloading and placing a bin.
 
 ---
 
@@ -370,8 +507,10 @@ URL rewrites, so any static host works:
 - **Any web server (nginx, Caddy, S3 + CDN):** upload `dist/`. Serve `index.html` without
   long caching; files in `assets/` are content-hashed and can be cached permanently.
 
-All data stays in the visitor's browser, and the app makes no network requests after it
-loads. The Inter font is bundled.
+All data stays in the visitor's browser. After the first load, the only requests the app
+makes are for its own files: the bin designer and the geometry engine (a `.wasm` file in
+`assets/`) are fetched from the same host the first time they are needed. The Inter font is
+bundled.
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck,
 lint, format check, unit tests, build and end-to-end tests on every push and pull request.
@@ -386,11 +525,29 @@ The structure leaves room for these features without rewriting existing code:
   `src/config/gridfinity.ts`. Users can also save their own sizes in the app.
 - **Baseplate styles:** add an entry to `BASEPLATE_STYLES`. The dimension calculations,
   validation and UI read from that list.
-- **STL / 3MF generation:** each bin already has the parameters a generator needs:
-  `binModelSize()` (unrotated w × d), `h`, `stackingLip` and `rotation`, plus the layout
-  grid. A generator can be a new module in `src/lib` that consumes a `Layout`.
-- **3D preview:** `lib/preview/isometric.ts` builds exact millimetre boxes. A WebGL viewer
-  could use the same scene data.
+- **Bin designer parameters:** add the field to `BinParams`, its default to
+  `DEFAULT_BIN_PARAMS`, any limits to `DESIGN_LIMITS`, and a line to `sanitizeBinParams`
+  (all in `src/lib/bin-generator/params.ts`). The cache key, the unsaved-changes check and
+  the comparison used to merge imported designs all iterate over `DEFAULT_BIN_PARAMS`, so
+  they include the new field automatically. Then use it in `generateBin`
+  (`src/lib/bin-generator/generate.ts`), add a control to
+  `src/features/designer/DesignerParams.tsx`, and, if it should show in lists, to
+  `describeBinParams`. Saved designs and files without the field get the default, so the
+  file format stays at version 1. Document it in `docs/data-format.md` and in `binParams` in
+  the JSON Schema; `src/lib/persistence/schema.test.ts` fails until the schema lists it with
+  the same default and range.
+- **Printer profiles:** add `{ id, name, bedX, bedY, maxZ }` (millimetres) to `PRINTERS` in
+  `src/lib/bin-generator/params.ts`. `printerFits()` and the designer's **Print** section
+  pick it up, checking the bin both ways round with a 2 mm margin.
+- **Designer presets:** add an entry to `DESIGN_PRESETS` in
+  `src/lib/bin-generator/presets.ts`. A preset lists only the parameters it changes from
+  the defaults.
+- **Layout-wide print files:** `layoutPrintList()` in
+  `src/features/designer/designActions.ts` turns any layout into a list of unique
+  `BinParams` with counts. A whole-plate 3MF could pass them to `meshesTo3mf()`, which
+  already places several named objects with offsets.
+- **Layout 3D preview:** `lib/preview/isometric.ts` builds exact millimetre boxes. A WebGL
+  viewer could use the same scene data, or the designer's three.js `BinViewport`.
 - **Accounts, cloud sync and sharing:** implement `LayoutRepository` against an API. Layout
   JSON is the transport format, and ids are already UUIDs.
 - **Community templates:** templates in `src/data/templates.ts` have the same shape as

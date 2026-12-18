@@ -48,6 +48,13 @@ const GROUPS: { title: string; items: [keys: string[], action: string][] }[] = [
     ],
   },
   {
+    title: 'Bin designer',
+    items: [
+      [[MOD_LABEL, 'S'], 'Save bin'],
+      [[MOD_LABEL, 'Shift', 'S'], 'Save as a new bin'],
+    ],
+  },
+  {
     title: 'Files',
     items: [
       [[MOD_LABEL, 'E'], 'Export'],

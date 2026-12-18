@@ -19,6 +19,12 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // The bin designer chunk (three.js) is ~590 kB and only loads when opened.
+    chunkSizeWarningLimit: 700,
+  },
+  worker: {
+    // The bin geometry worker imports the Manifold WASM module.
+    format: 'es',
   },
   test: {
     globals: true,

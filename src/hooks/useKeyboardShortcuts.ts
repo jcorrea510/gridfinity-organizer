@@ -49,6 +49,28 @@ export function useKeyboardShortcuts(): void {
       const lower = key.toLowerCase();
       const store = useLayoutStore.getState();
 
+      // The bin designer has no layout on screen: only app-wide shortcuts
+      // apply, so nothing (undo, delete, arrows, copy/paste…) can change a
+      // layout the user can't see. The designer handles its own keys first
+      // and marks them handled with preventDefault.
+      if (usePrefsStore.getState().workspace === 'designer') {
+        if (mod && !e.altKey && lower === 's') {
+          // Normally the designer saves the bin and this never runs; it covers
+          // the moment before the designer has loaded. Even in a text field:
+          // never the browser's "Save page" dialog.
+          e.preventDefault();
+          toast.info('Use “Save bin” to keep this design', 'Saved bins stay in this browser.');
+          return;
+        }
+        if (editable) return;
+        if (mod && !e.altKey && (lower === 'e' || lower === 'o')) {
+          e.preventDefault();
+          return ui.openDialog(lower === 'e' ? 'export' : 'import');
+        }
+        if (key === '?' && !mod && !e.altKey) ui.openDialog('shortcuts');
+        return;
+      }
+
       // --- Modifier shortcuts (work everywhere except text fields for most) ---
       if (mod && !e.altKey) {
         if (lower === 'z' && !editable) {
@@ -213,7 +235,9 @@ export function useKeyboardShortcuts(): void {
     // copy/paste always works); the native clipboard events additionally
     // mirror the bins to the system clipboard, which lets users paste between
     // tabs and browser windows without any permission prompt.
+    const inDesigner = () => usePrefsStore.getState().workspace === 'designer';
     const onCopyOrCut = (e: ClipboardEvent) => {
+      if (inDesigner()) return;
       if (isEditableTarget(e.target) || hasTextSelection() || useUiStore.getState().dialog) return;
       const clip = useViewStore.getState().clipboard;
       if (!clip || !e.clipboardData || !copiedByShortcut) return;
@@ -222,6 +246,7 @@ export function useKeyboardShortcuts(): void {
       e.preventDefault();
     };
     const onPaste = (e: ClipboardEvent) => {
+      if (inDesigner()) return;
       if (isEditableTarget(e.target) || useUiStore.getState().dialog) return;
       if (pendingPaste) {
         clearTimeout(pendingPaste);

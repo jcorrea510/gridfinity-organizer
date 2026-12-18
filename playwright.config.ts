@@ -14,6 +14,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Sizes are formatted with toLocaleString(); pin the locale so text checks are stable.
+    locale: 'en-US',
     trace: 'retain-on-failure',
   },
   projects: [
@@ -22,7 +24,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
       testIgnore: /mobile\.spec\.ts/,
     },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /mobile\.spec\.ts/ },
+    // Phone-specific specs, plus the bin designer, which must work on phones too.
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'] },
+      testMatch: /(mobile|designer)\.spec\.ts/,
+    },
   ],
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,

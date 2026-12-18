@@ -63,10 +63,12 @@ test('prevents overlapping placement', async ({ page }) => {
 test('exports and re-imports layouts', async ({ page }) => {
   await page.getByRole('button', { name: 'Open an example' }).click();
   await page.getByRole('button', { name: 'Export layouts' }).click();
-  await page.getByText('All layouts (2)').click();
+  const exportDialog = page.getByRole('dialog', { name: 'Export layouts' });
+  await exportDialog.getByText('All layouts (2)').click();
+  // Scoped and exact: the inspector and layout panel have "Download STL"/"Download all print files" buttons.
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Download' }).click(),
+    exportDialog.getByRole('button', { name: 'Download', exact: true }).click(),
   ]);
   const file = await download.path();
   expect(download.suggestedFilename()).toMatch(/\.gridfinity\.json$/);

@@ -39,6 +39,7 @@ import {
 import { useLayoutStore } from '@/state/layoutStore';
 import { useMeasurementPrefs } from '@/state/prefsStore';
 import { useUiStore } from '@/state/uiStore';
+import { BinPrintSection } from '@/features/designer/PrintFileSections';
 import type { Bin, Layout, Rotation } from '@/types/layout';
 
 // Focus requests are one-shot: remember which one was handled so a later
@@ -284,6 +285,8 @@ export function BinInspector({ layout, bin }: { layout: Layout; bin: Bin }) {
           back-left corner to the bin wall.
         </p>
       </Section>
+
+      <BinPrintSection bin={bin} />
 
       <div className="flex gap-2 px-3 py-3">
         <Button icon={<CopyPlus size={14} />} className="flex-1" onClick={duplicateSelection}>

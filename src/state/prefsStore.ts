@@ -4,14 +4,16 @@
  */
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { DEFAULT_BIN_HEIGHT_UNITS, LIMITS, type SizePreset } from '@/config/gridfinity';
 import type { LengthUnit, MeasurementMode, MeasurementPrefs } from '@/lib/gridfinity/measurement';
 import { STORAGE_PREFIX } from '@/lib/persistence/repository';
+import { safeStorage } from '@/lib/persistence/safeStorage';
 import { clampInt } from '@/lib/utils/math';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type LeftPanelTab = 'library' | 'bins' | 'layout';
+export type Workspace = 'layout' | 'designer';
 
 export interface PrefsState {
   theme: ThemePreference;
@@ -28,6 +30,8 @@ export interface PrefsState {
   customPresets: SizePreset[];
   onboardingDismissed: boolean;
   leftTab: LeftPanelTab;
+  /** Main area: the drawer layout editor or the bin designer. */
+  workspace: Workspace;
 }
 
 export interface PrefsActions {
@@ -50,37 +54,13 @@ export const DEFAULT_PREFS: PrefsState = {
   customPresets: [],
   onboardingDismissed: false,
   leftTab: 'library',
+  workspace: 'layout',
 };
 
 const MAX_RECENT = 6;
 const MAX_CUSTOM = 24;
 
 const sameSize = (a: SizePreset, b: SizePreset) => a.w === b.w && a.d === b.d;
-
-/** localStorage wrapper that never throws (private mode, quota, disabled storage). */
-const safeStorage: StateStorage = {
-  getItem: (name) => {
-    try {
-      return globalThis.localStorage?.getItem(name) ?? null;
-    } catch {
-      return null;
-    }
-  },
-  setItem: (name, value) => {
-    try {
-      globalThis.localStorage?.setItem(name, value);
-    } catch {
-      // Preferences are non-critical; ignore write failures.
-    }
-  },
-  removeItem: (name) => {
-    try {
-      globalThis.localStorage?.removeItem(name);
-    } catch {
-      // ignore
-    }
-  },
-};
 
 function sanitizeSizes(value: unknown, max: number): SizePreset[] {
   if (!Array.isArray(value)) return [];
@@ -123,6 +103,7 @@ export function sanitizePrefs(raw: unknown): PrefsState {
     customPresets: sanitizeSizes(p.customPresets, MAX_CUSTOM),
     onboardingDismissed: bool(p.onboardingDismissed, DEFAULT_PREFS.onboardingDismissed),
     leftTab: oneOf(p.leftTab, ['library', 'bins', 'layout'], DEFAULT_PREFS.leftTab),
+    workspace: oneOf(p.workspace, ['layout', 'designer'], DEFAULT_PREFS.workspace),
   };
 }
 

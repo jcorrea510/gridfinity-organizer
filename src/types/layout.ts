@@ -48,6 +48,12 @@ export interface Bin {
   notes: string;
   tags: string[];
   color: BinColorId;
+  /**
+   * Saved bin design (see `src/types/design.ts`) this bin was placed from, if
+   * any. Used to generate its print file with the same compartments, label
+   * tab, magnets and so on. Optional; absent for plain bins.
+   */
+  designId?: string;
 }
 
 export interface LayoutSettings {

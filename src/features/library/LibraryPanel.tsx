@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils/cn';
 import { Footprint } from '@/features/library/Footprint';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { consumeSuppressedClick, startLibraryDrag } from '@/features/library/libraryDrag';
+import { SavedBinsSection } from '@/features/library/SavedBinsSection';
 import { addBin } from '@/state/commands';
 import { useMeasurementPrefs, usePrefsStore } from '@/state/prefsStore';
 
@@ -133,6 +134,8 @@ export function LibraryPanel({ onAdd }: { onAdd?: () => void } = {}) {
           ))}
         </div>
       </Section>
+
+      <SavedBinsSection onAdd={onAdd} />
 
       {recent.length > 0 && (
         <Section
